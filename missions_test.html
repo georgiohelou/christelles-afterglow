@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Afterglow · mission HUD test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<style>
+  /* Stub scene: dusk over the bay, a skyline, a wet road. Stands in for the WebGL view. */
+  html,body{margin:0;height:100%;overflow:hidden;background:#160c28}
+  .sky{position:fixed;inset:0;background:linear-gradient(180deg,#2a0f45 0%,#6b1d64 34%,#d8487f 56%,#ffad6b 66%,#3a1840 67%,#120a1e 100%)}
+  .sun{position:fixed;left:62%;top:52%;width:180px;height:180px;margin:-90px;border-radius:50%;background:radial-gradient(circle,#fff2c4,#ffb36b 45%,rgba(255,120,120,0) 70%);filter:blur(2px)}
+  .city{position:fixed;left:0;right:0;top:44%;height:23%;display:flex;align-items:flex-end;gap:6px;padding:0 3vw}
+  .city i{flex:1;background:linear-gradient(180deg,#2b1538,#140a1f);box-shadow:inset 0 0 0 1px rgba(255,180,220,.08)}
+  .city i:nth-child(odd){background-image:repeating-linear-gradient(180deg,transparent 0 10px,rgba(255,214,150,.25) 10px 12px),linear-gradient(180deg,#2b1538,#140a1f)}
+  .road{position:fixed;left:0;right:0;bottom:0;height:33%;background:linear-gradient(180deg,rgba(255,120,190,.25),#0d0816 30%),repeating-linear-gradient(90deg,transparent 0 80px,rgba(255,223,154,.35) 80px 120px) center 40%/100% 4px no-repeat}
+  .mm{position:fixed;top:96px;right:30px;width:140px;height:140px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(30,14,44,.85)}
+  .mm b{position:absolute;width:10px;height:10px;border-radius:50%;background:#ffde9a;box-shadow:0 0 10px #ffb347}
+  .topbar{position:fixed;top:0;left:0;right:0;height:74px;border-bottom:1px solid rgba(255,255,255,.16);background:linear-gradient(180deg,rgba(26,12,38,.6),transparent);font:700 12px 'DM Sans';letter-spacing:.3em;color:#fff8f1;display:flex;align-items:center;padding:0 36px}
+</style>
+</head>
+<body>
+  <div class="sky"></div><div class="sun"></div>
+  <div class="city"><i style="height:60%"></i><i style="height:85%"></i><i style="height:40%"></i><i style="height:100%"></i><i style="height:55%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:90%"></i><i style="height:50%"></i><i style="height:70%"></i></div>
+  <div class="road"></div>
+  <div class="topbar">AFTERGLOW</div>
+  <div class="mm"><b style="left:88px;top:40px"></b></div>
+  <!-- mirror of main.js's mission panel (index.html #mission), so hud.js's compact mode can be tested -->
+  <section id="mission" class="mission-panel hud">
+    <div class="mission-kicker">MISSION 1 OF 8</div>
+    <h1 id="mission-title">A CALL AT SUNSET</h1>
+    <p id="mission-copy"></p>
+    <div class="mission-progress"><span id="mission-progress"></span></div>
+    <div id="mission-count" class="mission-count">MEMORIES 0 / 8</div>
+  </section>
+  <script type="module">
+    import { createMissionEngine } from './src/missions.js';
+    import { createHud } from './src/hud.js';
+    import { createStubWorld, botTick, worldTick } from './tests/missionStub.mjs';
+    const hud = createHud();
+    let world, engine, opts = {};
+    function fresh(o = {}) { opts = o; hud.clear(); world = createStubWorld({ hud }); engine = createMissionEngine(world.api); window.ag.engine = engine; window.ag.world = world; return engine; }
+    const DT = 1 / 30;
+    function tick(sec) { for (let t = 0; t < sec; t += DT) { botTick(engine, world, DT, opts); worldTick(engine, world, DT); } return engine.state; }
+    function runUntil(pred, max = 600) { for (let t = 0; t < max; t += DT) { if (pred(engine.state, world)) return true; botTick(engine, world, DT, opts); worldTick(engine, world, DT); } return false; }
+    window.ag = { hud, fresh, tick, runUntil };
+    fresh();
+    window.agReady = true;
+  </script>
+</body>
+</html>

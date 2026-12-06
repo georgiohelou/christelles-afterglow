@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Afterglow fleet test</title>
+<style>html,body{margin:0;background:#222;overflow:hidden;font:13px system-ui;color:#fff}#lbl{position:fixed;left:12px;bottom:10px;text-shadow:0 1px 3px #000}</style>
+<script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+</script></head><body><div id="lbl"></div>
+<script type="module">
+// Fleet preview: ?id=<fleet id>&color=#rrggbb  (or call window.showCar(id, color) from a harness)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 500);
+const hdr = await new RGBELoader().loadAsync('./assets/hdri/sky_2k.hdr');
+hdr.mapping = THREE.EquirectangularReflectionMapping;
+scene.environment = hdr; scene.background = hdr; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.8;
+const sun = new THREE.DirectionalLight(0xffd2b0, 2.2); sun.position.set(-6, 7, 4); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshStandardMaterial({ color: 0x2b2a30, roughness: 0.35, metalness: 0.1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+const loader = new GLTFLoader().setDRACOLoader(draco);
+const fleet = await (await fetch('./assets/fleet/fleet.json').catch(() => null))?.json().catch(() => []) ?? [];
+let current = null;
+window.showCar = async (id, color) => {
+  const e = fleet.find(f => f.id === id) || { id, file: id + '.glb', name: id };
+  if (current) scene.remove(current);
+  const g = (await loader.loadAsync('./assets/fleet/' + e.file)).scene;
+  if (e.flipNose) g.rotation.y = Math.PI;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true;
+    const m = o.material; if (m.name === 'paint' && (color || e.defaultColor)) m.color.set(color || e.defaultColor);
+    if (m.name === 'headlight' || m.name === 'taillight') m.emissiveIntensity = 2.5; } });
+  scene.add(g); current = g;
+  const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const L = Math.max(s.x, s.z, s.y * 1.6);
+  camera.position.set(c.x + L * 0.78, c.y + L * 0.22 + 0.25, c.z + L * 0.95); camera.lookAt(c.x, c.y * 0.8, c.z);
+  const wheels = []; g.traverse(o => { if (/^wheel_[A-Z]+$/.test(o.name)) wheels.push(o.name); });
+  document.getElementById('lbl').textContent = `${e.name || id} — ${s.x.toFixed(2)} × ${s.y.toFixed(2)} × ${s.z.toFixed(2)} m — wheels: ${wheels.join(', ') || 'none'}`;
+  renderer.render(scene, camera);
+  return { size: s.toArray().map(v => +v.toFixed(2)), wheels };
+};
+window.fleet = fleet; window.ready = true;
+const q = new URLSearchParams(location.search);
+if (q.get('id')) await showCar(q.get('id'), q.get('color'));
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+</script></body></html>

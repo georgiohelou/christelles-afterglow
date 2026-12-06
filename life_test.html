@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Afterglow — life test</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}#hud{position:fixed;left:8px;top:8px;color:#fff;font:12px monospace;background:rgba(0,0,0,.5);padding:4px 8px;white-space:pre}</style>
+<script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createLife } from './src/life.js';
+
+const Q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x6a3358); scene.fog = new THREE.Fog(0x6a3358, 60, 230);
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.45;
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 600);
+scene.add(new THREE.HemisphereLight(0xffb6a0, 0x2a1838, 1.2));
+const sun = new THREE.DirectionalLight(0xffa66b, 2.4); sun.position.set(80, 25, -70); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 250 }); scene.add(sun, sun.target);
+
+// ---- world stand-in: ground, roads, sidewalks, promenade, sea
+const roads = { roadsX: [-110, -55, 0, 55, 110], roadsZ: [-30, 35, 100, 165], marinaDriveZ: -44.4 };
+const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+const plane = (w, d, m, x, y, z) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; scene.add(p); };
+plane(420, 280, M(0x2a1e2a), 0, -0.02, 87);
+plane(420, 200, new THREE.MeshStandardMaterial({ color: 0x3a3060, roughness: 0.15, metalness: 0.5 }), 0, -0.3, -153);
+const asphalt = M(0x1a161e), walk = M(0x5a4650), dash = new THREE.MeshBasicMaterial({ color: 0xcfc6b0 });
+for (const x of roads.roadsX) { plane(13, 236, asphalt, x, 0.02, 82); plane(3.2, 236, walk, x - 8.1, 0.06, 82); plane(3.2, 236, walk, x + 8.1, 0.06, 82); for (let z = -22; z < 200; z += 8) plane(0.15, 3, dash, x, 0.03, z); }
+for (const z of roads.roadsZ) { plane(380, 12, asphalt, 0, 0.025, z); if (z !== -30) plane(380, 3.2, walk, 0, 0.065, z - 7.6); plane(380, 3.2, walk, 0, 0.065, z + 7.6); for (let x = -184; x < 184; x += 8) plane(3, 0.15, dash, x, 0.035, z); }
+plane(380, 10, asphalt, 0, 0.025, -44.4); for (let x = -184; x < 184; x += 8) plane(3, 0.15, dash, x, 0.035, -44.4);
+plane(380, 3.6, M(0x8a7060), 0, 0.06, -51.2);
+// buildings (solids) between roads
+const solids = [];
+const bmat = [M(0xd9b48f), M(0xc99f86), M(0xe5cfb0), M(0xb88a78)];
+for (let i = 0; i < roads.roadsX.length - 1; i++) for (let j = 0; j < roads.roadsZ.length - 1; j++) {
+  const x0 = roads.roadsX[i] + 10, x1 = roads.roadsX[i + 1] - 10, z0 = roads.roadsZ[j] + 9.5, z1 = roads.roadsZ[j + 1] - 9.5;
+  const h = 10 + ((i * 7 + j * 3) % 5) * 5;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), bmat[(i + j) % 4]); b.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); b.castShadow = b.receiveShadow = true; scene.add(b);
+  solids.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
+}
+// lamps on sidewalks (obstacles)
+const lampM = M(0x222222);
+for (const x of roads.roadsX) for (let z = 0; z < 196; z += 26) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.5), lampM); l.position.set(x + 7.2, 2.25, z); scene.add(l); solids.push({ x: x + 7.2, z, hx: 0.15, hz: 0.15 }); }
+const blocked = (x, z, r) => solids.some(b => Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r);
+
+const cafes = [[-37, -21.6, 0.2], [-29, -21.8, -0.3], [-21, -21.5, 0.1], [17, -21.7, 0.4], [25, -21.5, -0.2], [72, -22.0, 0.3]].map(([x, z, rot]) => ({ x, z, rot }));
+new GLTFLoader().loadAsync('./assets/props/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf').then(g => { for (const c of cafes) { const o = g.scene.clone(); o.position.set(c.x, 0.06, c.z); o.rotation.y = c.rot; o.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(o); } });
+
+// ---- player + optional player car (a box driven along Marina Drive)
+const VIEWS = {
+  promenade: { p: [-40, -51], cam: [-52, 3.2, -47.5], look: [-30, 1.2, -51.5] },
+  cafe: { p: [-29, -24], cam: [-31, 3.0, -15.5], look: [-29, 0.8, -21.7] },
+  street: { p: [0, 60], cam: [-6, 5, 52], look: [3, 1, 80] },
+  traffic: { p: [-55, 20], cam: [-64, 9, 12], look: [-55, 0, 34] },
+  marina: { p: [-30, -48], cam: [-60, 6, -36], look: [-30, 0.5, -45] },
+  jack: { p: [0, 60], cam: [-6, 4, 52], look: [3, 1, 64] },
+  cafeside: { p: [-29, -26], cam: [-25.5, 1.7, -21.2], look: [-29.5, 0.7, -21.7] },
+  cafe2: { p: [17, -26], cam: [17.5, 1.9, -18.0], look: [17, 0.6, -21.7] },
+  overview: { p: [0, 30], cam: [-40, 45, -20], look: [0, 0, 40] },
+};
+const V = VIEWS[Q.get('view') || 'promenade'];
+const player = { x: V.p[0], z: V.p[1] };
+const pmesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 1.2), new THREE.MeshStandardMaterial({ color: 0xfff0dc })); pmesh.position.y = 0.85; scene.add(pmesh);
+let playerCar = null, jackedCar = null; window.__pc = () => playerCar;
+if (Q.get('pcar')) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 4.5), new THREE.MeshStandardMaterial({ color: 0xa80f5a })); m.position.y = 0.6; scene.add(m);
+  playerCar = { mesh: m, state: { x: -20, z: -42, heading: Math.PI, vx: 0, vz: 0 } }; // stopped in the eastbound lane
+}
+camera.position.set(...V.cam); camera.lookAt(...V.look);
+
+window.__events = [];
+const life = createLife({ THREE, scene, camera, onEvent: (t, d) => window.__events.push(t), getPlayer: () => player, getPlayerCar: () => jackedCar || playerCar, getCars: () => (jackedCar ? [jackedCar] : []), blocked, roads, cafes });
+window.__life = life; window.__THREE = THREE; window.__renderer = renderer; window.__scene = scene; window.__player = player; window.__camera = camera;
+window.__setView = name => { const v = VIEWS[name]; player.x = v.p[0]; player.z = v.p[1]; camera.position.set(...v.cam); camera.lookAt(...v.look); };
+window.__jack = () => { const c = life.tryCarjack(player); if (c) { jackedCar = c; } return c ? { name: c.name, x: c.state.x, z: c.state.z } : null; };
+
+// ---- mayhem helpers (shots / scripted crashes)
+let drive = null; // { car, follow }
+window.__shootNearest = (melee = false) => {
+  const L = life, cam = camera.position;
+  const cands = L.peds.filter(p => p.active && p.root.visible && p.role !== 'down' && p.role !== 'sit').map(p => [p, Math.hypot(p.x - cam.x, p.z - cam.z)]).filter(([, d]) => d < 30).sort((a, b) => a[1] - b[1]);
+  if (!cands.length) return 'no ped';
+  let h = null;
+  for (const [p] of cands) { // shooter standing ~4 m away on the pavement (as Christelle would)
+    for (const a of [0, 1.6, 3.1, 4.7]) { const o = new THREE.Vector3(p.x + Math.cos(a) * 4, 1.4, p.z + Math.sin(a) * 4), d = new THREE.Vector3(p.x, 1.2, p.z).sub(o); const r = L.hitTest(o, d, 60); if (r && r.kind === 'ped') { h = r; break; } }
+    if (h) break;
+  }
+  if (!h) return 'miss';
+  h.melee = melee; L.onShot(h);
+  if (h.kind === 'ped') { window.__watch = h.target; }
+  return h.kind + ' ' + h.distance.toFixed(1);
+};
+window.__shootCar = () => {
+  const cam = camera.position; const c = life.traffic.map(c => [c, Math.hypot(c.state.x - cam.x, c.state.z - cam.z)]).sort((a, b) => a[1] - b[1])[0]?.[0];
+  if (!c) return 'no car'; const o = new THREE.Vector3(cam.x, 1.5, cam.z), d = new THREE.Vector3(c.state.x, 0.9, c.state.z).sub(o);
+  const h = life.hitTest(o, d, 80); if (!h) return 'miss'; life.onShot(h); return h.kind;
+};
+window.__crash = (kind, speed = 12) => {
+  // a scripted "player car" aimed at the nearest parked car / walking pedestrian / traffic car
+  const pool = kind === 'ped' ? life.peds.filter(p => p.active && p.role === 'chat').concat(life.peds.filter(p => p.active && p.role === 'walk')) : kind === 'parked' ? life.parked : life.traffic;
+  const t = pool.map(o => [o, Math.hypot((o.x ?? o.state.x) - player.x, (o.z ?? o.state.z) - player.z)]).sort((a, b) => a[1] - b[1])[0]?.[0];
+  if (!t) return 'none';
+  const D = kind === 'parked' ? 14 : kind === 'ped' ? 3.5 : 7, lead = D / speed;
+  const tx = (t.x ?? t.state.x) + (t.state ? t.state.vx * lead : 0), tz = (t.z ?? t.state.z) + (t.state ? t.state.vz * lead : 0);
+  const h = kind === 'parked' || kind === 'traffic' ? t.state.heading + Math.PI / 2 : Math.PI / 2; // hit cars side-on; people: run along the pavement (north)
+  const sx = tx - Math.cos(h) * D, sz = tz + Math.sin(h) * D;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 4.5), new THREE.MeshStandardMaterial({ color: 0xd0187a, roughness: 0.3, metalness: 0.4 })); m.position.y = 0.6; scene.add(m);
+  drive = { mesh: m, state: { x: sx, z: sz, heading: h, vx: Math.cos(h) * speed, vz: -Math.sin(h) * speed }, hits: [] };
+  playerCar = drive;
+  camera.position.set(tx + Math.sin(h) * 9 - Math.cos(h) * 4, 4.5, tz + Math.cos(h) * 9 + Math.sin(h) * 4); camera.lookAt(tx, 0.8, tz);
+  return kind + ' at ' + tx.toFixed(1) + ',' + tz.toFixed(1);
+};
+function stepDrive(dt) {
+  if (!drive) return;
+  const st = drive.state, next = { ...st, x: st.x + st.vx * dt, z: st.z + st.vz * dt };
+  const r = life.collidePlayerCar(next, st);
+  if (r) { drive.hits.push((r.hitCar ? 'car ' : 'ped ') + r.impact.toFixed(1)); if (r.hitCar) { next.vx += r.dvx || 0; next.vz += r.dvz || 0; } }
+  const v = Math.hypot(next.vx, next.vz); if (v > 0.01) { const k = Math.max(0, v - 4 * dt) / v; next.vx *= k; next.vz *= k; }
+  drive.state = next; drive.mesh.position.set(next.x, 0.6, next.z); drive.mesh.rotation.y = next.heading + Math.PI / 2;
+  window.__driveHits = drive.hits;
+}
+const hud = document.getElementById('hud');
+let last = performance.now(), frames = 0, acc = 0; window.__fps = 0; window.__frames = 0;
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta(), t = clock.elapsedTime;
+  pmesh.position.x = player.x; pmesh.position.z = player.z; pmesh.visible = !jackedCar;
+  if (playerCar) { playerCar.mesh.position.set(playerCar.state.x, 0.6, playerCar.state.z); playerCar.mesh.rotation.y = playerCar.state.heading + Math.PI / 2; }
+  stepDrive(Math.min(dt, 0.05));
+  if (window.__watch) { const w = window.__watch; camera.position.set(w.x + 3.2, 2.0, w.z + 3.2); camera.lookAt(w.x, 0.6, w.z); }
+  life.update(dt, t);
+  renderer.render(scene, camera);
+  frames++; window.__frames++; const now = performance.now(); acc += now - last; last = now;
+  if (acc > 1000) { window.__fps = frames * 1000 / acc; frames = 0; acc = 0; const s = life.stats; hud.textContent = `fps ${window.__fps.toFixed(1)}  peds ${s.peds} (anim ${s.pedsAnimated})  traffic ${s.cars}  parked ${s.parked}  calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1e3).toFixed(0)}k`; }
+});
+</script>
+</body>
+</html>

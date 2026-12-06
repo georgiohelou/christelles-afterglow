@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Afterglow — helicopter test</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    html,body{margin:0;overflow:hidden;background:#0b0412}
+    #t-toast,#t-obj{position:fixed;left:50%;transform:translateX(-50%);color:#fff7e8;font:500 12px 'DM Sans',system-ui;letter-spacing:.07em;background:rgba(24,12,34,.78);border:1px solid rgba(255,223,154,.42);padding:9px 15px;opacity:0;transition:.25s;z-index:6;pointer-events:none}
+    #t-toast{top:43%} #t-obj{top:18px;left:24px;transform:none} .show{opacity:1!important}
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div class="letterbox top"></div><div class="letterbox bottom"></div>
+  <div id="t-toast"></div><div id="t-obj" class="hud"></div><div id="subs"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { loadChristelle } from './src/avatarReal.js';
+import { createHeli } from './src/heli.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x47204f, 0.0022);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2500);
+new RGBELoader().load('./assets/hdri/sky_2k.hdr', tex => { tex.mapping = THREE.EquirectangularReflectionMapping; scene.background = tex; scene.environment = tex; scene.environmentIntensity = 0.5; scene.backgroundIntensity = 0.35; window.__hdr = true; });
+scene.add(new THREE.HemisphereLight(0xc99ae6, 0x140818, 0.6));
+const sun = new THREE.DirectionalLight(0xff9f86, 2.0); sun.position.set(120, 60, -100); scene.add(sun);
+
+// water + land
+const water = new THREE.Mesh(new THREE.PlaneGeometry(1400, 700), new THREE.MeshStandardMaterial({ color: 0x1a1030, metalness: 0.9, roughness: 0.12 }));
+water.rotation.x = -Math.PI / 2; water.position.set(0, -0.35, -53 - 350); scene.add(water);
+const land = new THREE.Mesh(new THREE.PlaneGeometry(700, 300), new THREE.MeshStandardMaterial({ color: 0x2b2230, roughness: 0.85 }));
+land.rotation.x = -Math.PI / 2; land.position.set(0, 0, -53 + 150); scene.add(land);
+// buildings (solids)
+const solids = [
+  { x: 82.5, z: 2.5, hx: 15, hz: 18, h: 44 },
+  { x: 27.5, z: 2.5, hx: 12, hz: 12, h: 30 },
+  { x: -27.5, z: 2.5, hx: 12, hz: 12, h: 22 },
+  { x: 27.5, z: 67.5, hx: 12, hz: 12, h: 52 },
+];
+for (const b of solids) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, b.h, b.hz * 2), new THREE.MeshStandardMaterial({ color: b.h === 44 ? 0x8a6a74 : 0x4a3d55, roughness: 0.7 }));
+  m.position.set(b.x, b.h / 2, b.z); scene.add(m);
+}
+const deck = new THREE.Mesh(new THREE.BoxGeometry(27, 0.9, 33), new THREE.MeshStandardMaterial({ color: 0x8a5f55, roughness: 0.5 })); deck.position.set(82.5, 44.45, 2.5); scene.add(deck);
+const sign = new THREE.Mesh(new THREE.BoxGeometry(18, 2.5, 0.3), new THREE.MeshBasicMaterial({ color: 0xff5fc0 })); sign.position.set(82.5, 44.9 + 6.4, 2.5 + 16.1); scene.add(sign);
+const roofLight = new THREE.PointLight(0xffc890, 30, 30, 1.6); roofLight.position.set(82.5, 49, 2.5); scene.add(roofLight);
+
+// Christelle
+let rig;
+try { rig = await loadChristelle(); } catch (e) { console.warn(e); const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.1), new THREE.MeshStandardMaterial({ color: 0xf0e0d0 }))); g.children[0].position.y = 0.85; rig = { root: g, update() {} }; }
+scene.add(rig.root);
+const player = { x: -20, z: -50, y: 0, heading: Math.PI / 2 };
+const keys = Object.create(null);
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+const $ = id => document.getElementById(id);
+let tt = 0, st = 0;
+const hud = {
+  toast(t) { $('t-toast').textContent = t; $('t-toast').classList.add('show'); tt = 2.6; window.__toasts.push(t); },
+  subtitle(t, hold = 3) { $('subs').textContent = t; $('subs').classList.add('show'); st = hold; },
+  setObjective(title, copy) { $('t-obj').innerHTML = '<b>' + title + '</b><br>' + copy; $('t-obj').classList.add('show'); },
+};
+window.__toasts = [];
+window.__landed = false;
+const heli = createHeli({
+  THREE, scene, camera, keys, solids, hud,
+  getRig: () => rig, getPlayer: () => player, setPlayerVisible: v => { rig.root.visible = v; },
+  onStart: () => { window.__started = true; },
+  onLanded: () => { window.__landed = true; hud.toast('onLanded() → rooftop birthday finale'); },
+});
+await heli.ready;
+heli.spawn(-20, 18, -75, 0);
+
+const clock = new THREE.Clock();
+let camYaw = player.heading;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if ((tt -= dt) <= 0) $('t-toast').classList.remove('show');
+  if ((st -= dt) <= 0) $('subs').classList.remove('show');
+  const active = heli.update(dt);
+  if (!active && heli.state === 'idle' && !window.__camLock) {
+    const fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), steer = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+    player.heading += steer * 2.6 * dt;
+    player.x += Math.cos(player.heading) * fwd * 4 * dt; player.z = Math.max(-52, player.z - Math.sin(player.heading) * fwd * 4 * dt);
+    rig.root.position.set(player.x, 0, player.z); rig.root.rotation.y = player.heading + Math.PI / 2; rig.update(dt, Math.abs(fwd) * 4);
+    camYaw += (player.heading - camYaw) * 0.1;
+    const fx = Math.cos(camYaw), fz = -Math.sin(camYaw);
+    camera.position.set(player.x - fx * 4.6, 2.2, player.z - fz * 4.6);
+    camera.lookAt(player.x + fx * 1.2, 1.9, player.z + fz * 1.2);
+  } else if (!active && heli.state === 'landed') {
+    rig.update(dt, 0);
+  }
+  renderer.render(scene, camera);
+}
+loop();
+window.__heli = {
+  heli, player,
+  s: () => ({ state: heli.state, p: heli.position.toArray().map(v => +v.toFixed(2)), v: heli.velocity.toArray().map(v => +v.toFixed(2)), h: +heli.heading.toFixed(3), landed: window.__landed, inRange: heli.inRange(), prompt: document.querySelector('.heli-prompt').classList.contains('show'), toasts: window.__toasts.slice(-3) }),
+  cam: (px, py, pz, lx, ly, lz) => { window.__camLock = true; camera.position.set(px, py, pz); camera.lookAt(lx, ly, lz); },
+};
+window.__ready = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+AFTERGLOW — vehicle fleet credits
+
+All vehicle models below are licensed under Creative Commons Attribution 4.0 (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/ . Sourced via the Objaverse 1.0 dataset (allenai/objaverse on Hugging Face),
+license verified per object from its metadata (license field = "by"). Fictional in-game names; no brand affiliation.
+All models were modified for the game: re-oriented (nose +Z), rescaled to metres, wheels split into separately pivoted nodes,
+materials renamed (paint/glass/headlight/taillight), geometry decimated, Draco + WebP compressed.
+
+Marina GT (marina_gt.glb)
+  "My Car Project" by Kamoliddin (komoliddinobidov18) — https://sketchfab.com/3d-models/534aef2dd14e4a978f722a312f14192d — CC BY 4.0
+  Changes: front/rear badge and tyre lettering removed, rims darkened.
+
+Riviera S (riviera_s.glb)
+  "Afsona - Modern Electric Vehicle - Hyper Car" by gbarzu — https://sketchfab.com/3d-models/9fa46080fb204b3ba0c4de40255c57e1 — CC BY 4.0
+  Changes: flag decal and display props removed.
+
+Corniche Coupe (corniche_coupe.glb)
+  "Big SUV-Beta" by gbarzu — https://sketchfab.com/3d-models/a350878dcff34412a71638ff7665e6cf — CC BY 4.0
+  Changes: ground disc removed.
+
+Nocturne V12 (nocturne.glb)
+  "Supercar Zudlic" by gbarzu — https://sketchfab.com/3d-models/e6866554d6c44aa2a1bead5cccfda1ed — CC BY 4.0
+  Changes: badge removed.
+
+Cedar Saloon (cedar_saloon.glb)
+  "Generic Electric sedan vector" by Antonis_zks — https://sketchfab.com/3d-models/95f32d0d23bf4db48b1b28843385685f — CC BY 4.0
+
+Byblos Limousine (byblos_limousine.glb)
+  "Gourami - Luxury Saloon" by Fishboe (ministephen) — https://sketchfab.com/3d-models/bf29aca039c447ab913608e3f6818875 — CC BY 4.0
+  Changes: showroom floor/backdrop removed, badges chromed over, number plates blanked.
+
+Hamra Hatch (hamra_hatch.glb)
+  "Yukon Compact T2" by oakar258 — https://sketchfab.com/3d-models/13cc3ffc69964894a2bc94154aed687f — CC BY 4.0
+  Changes: body colour split out of the texture atlas.
+
+Bekaa Tourer (bekaa_tourer.glb)
+  "Car" by Bryan (BryanSanchinolo) — https://sketchfab.com/3d-models/e2a25f0ddf884e1e933d09eeaa16c8f9 — CC BY 4.0
+
+Corniche Cab (service_taxi.glb)
+  "2008 Baird Silver Coronet Taxicab" by Andrew Duong (aduong278) — https://sketchfab.com/3d-models/d4c035d5857f4b49baf2ee27f7051a16 — CC BY 4.0
+
+Port Courier (port_courier.glb)
+  "New Van" by Woody_wu — https://sketchfab.com/3d-models/72bfc1b41979421997a9031b17fddb29 — CC BY 4.0
+
+Jounieh Spider (jounieh_spider.glb)
+  "Roadster Retro" by kowalski_30 — https://sketchfab.com/3d-models/9c79155769f64e67b19215e0f70673a6 — CC BY 4.0
+  Changes: body colour split out of the texture atlas.
+
+Zip e-Scooter (zip_scooter.glb)
+  "Electric Vehicle" by LRURI01 — https://sketchfab.com/3d-models/9dc0ed726d784d9db1c7f9f3ed194619 — CC BY 4.0

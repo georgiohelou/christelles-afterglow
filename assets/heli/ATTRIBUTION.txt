@@ -1,0 +1,7 @@
+jetranger.glb
+  Source model: "Jet Ranger" by rtulloch — https://sketchfab.com/3d-models/jet-ranger-742d79bd765146339a8178d79051913d
+  Obtained from the Objaverse mirror (allenai/objaverse on Hugging Face, glbs/000-*/742d79bd765146339a8178d79051913d.glb);
+  per-object metadata license = "by"; the GLB's own asset.extras.license = "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)".
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0).
+  Changes: Draco-compressed with gltf-transform; at runtime the rotors are re-pivoted, meshes merged,
+  and all materials replaced with a champagne-gold / ivory scheme (no markings). No textures/logos in the source.

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Afterglow · Beirut test bench</title>
+<style>html,body{margin:0;background:#120a18;overflow:hidden}#hud{position:fixed;left:8px;top:6px;color:#fff;font:12px monospace;opacity:.75;pointer-events:none}</style>
+<script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<script type="module">
+// Test bench for src/beirut.js — mirrors main.js's render pipeline (HDR sky, ACES, bloom, grade, fog, planar water).
+// URL params: ?view=0..5  &hud=0  &palms=0  &corniche=0
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { buildBeirut, corniche } from './src/beirut.js';
+
+const params = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const DPR = Math.min(devicePixelRatio || 1, 1.75);
+renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = Number(params.get('exp') ?? 0.8);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x47204f, 0.0024);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2200); camera.layers.enable(1);
+const rt = new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 1.15));
+composer.addPass(new OutputPass());
+composer.addPass(new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uAspect: { value: innerWidth / innerHeight } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uAspect; varying vec2 vUv;
+    void main(){ vec2 d = vUv - 0.5; vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.2126,0.7152,0.0722));
+      vec3 shadows = vec3(0.10,0.02,0.16), highs = vec3(1.0,0.86,0.80);
+      c = mix(c + shadows*(1.0-smoothstep(0.0,0.45,l))*0.55, c*highs*1.06, smoothstep(0.45,1.0,l)*0.5);
+      c = mix(vec3(l), c, 1.12); c = c*c*(3.0-2.0*c)*0.35 + c*0.65;
+      float v = smoothstep(0.95, 0.25, length(d*vec2(uAspect,1.0)*0.85)); c *= mix(0.62,1.0,v); gl_FragColor = vec4(c,1.0); }`,
+}));
+
+const sunDir = new THREE.Vector3(0.62, 0.035, -0.78).normalize();
+const HDR_ROT = 0.658 - Math.atan2(sunDir.z, sunDir.x);
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1500, 64, 32), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { tSky: { value: null }, uRot: { value: HDR_ROT }, uExposure: { value: 0.25 } },
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize((modelMatrix*vec4(position,1.0)).xyz - cameraPosition); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tSky; uniform float uRot; uniform float uExposure; varying vec3 vDir;
+    void main(){ vec3 d = normalize(vDir); float h = d.y; float ang = atan(d.z, d.x) + uRot;
+      vec2 uv = vec2(fract(ang / 6.2831853 + 0.5), asin(clamp(max(h, 0.002), -1.0, 1.0)) / 3.1415927 + 0.5);
+      vec3 c = min(texture2D(tSky, uv).rgb, vec3(14.0));
+      vec3 low = vec3(1.05,0.72,0.86), high = vec3(0.78,0.48,1.05); c *= mix(low, high, smoothstep(0.02,0.45,h));
+      c += vec3(0.08,0.01,0.1)*smoothstep(0.1,0.8,h); if (h < 0.0) c = mix(c, vec3(0.25,0.08,0.2), smoothstep(0.0,-0.05,h));
+      gl_FragColor = vec4(c*uExposure, 1.0); }`,
+}));
+skyDome.frustumCulled = false; skyDome.renderOrder = -10; scene.add(skyDome);
+const hdrReady = new Promise(res => new RGBELoader().load('./assets/hdri/sky_2k.hdr', tex => {
+  skyDome.material.uniforms.tSky.value = tex; tex.mapping = THREE.EquirectangularReflectionMapping;
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(tex).texture; scene.environmentIntensity = 0.25; scene.environmentRotation.set(0, -HDR_ROT, 0); pm.dispose(); res();
+}));
+scene.add(new THREE.HemisphereLight(0xc99ae6, 0x140818, 0.4));
+const sun = new THREE.DirectionalLight(0xff9f86, 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 500 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const rim = new THREE.DirectionalLight(0x7fb8ff, 0.5); rim.position.set(80, 40, 120); scene.add(rim);
+
+// ground, roads, sidewalks, Marina Drive (simplified copy of world.js layout)
+const roadsX = [-110, -55, 0, 55, 110], roadsZ = [-30, 35, 100, 165];
+const mat = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const plane = (w, d, m, x, y, z) => { const g = new THREE.PlaneGeometry(w, d); const p = new THREE.Mesh(g, m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; scene.add(p); };
+const asphalt = mat(0x120e17, 0.35, 0.15), walk = mat(0x4a3a40, 0.5), groundM = mat(0x1a1220, 0.9);
+plane(420, 280, groundM, 0, -0.02, 87);
+for (const x of roadsX) { plane(13, 236, asphalt, x, 0.02, 82); plane(3.2, 236, walk, x - 8.1, 0.06, 82); plane(3.2, 236, walk, x + 8.1, 0.06, 82); }
+for (const z of roadsZ) { plane(380, 12, asphalt, 0, 0.025, z); if (z !== -30) plane(380, 3.2, walk, 0, 0.065, z - 7.6); plane(380, 3.2, walk, 0, 0.065, z + 7.6); }
+plane(380, 3.6, mat(0x8c7280, 0.42), 0, 0.06, -51.2); plane(380, 10, asphalt, 0, 0.03, -44.4); plane(380, 3.4, walk, 0, 0.065, -37.7);
+const water = new Reflector(new THREE.PlaneGeometry(1800, 900), { textureWidth: 1024, textureHeight: 512, clipBias: 0.003, multisample: 0,
+  shader: { uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTime: { value: 0 } },
+    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix*vec4(position,1.0); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; varying vec4 vUv; varying vec3 vW;
+      void main(){ vec3 V = normalize(cameraPosition - vW); float fres = 0.08 + 0.92*pow(1.0 - clamp(V.y,0.0,1.0), 4.0); vec2 p = vW.xz;
+        float w2 = sin((p.x+p.y)*1.9 + uTime*2.6)*0.5 + sin(p.x*3.1 - p.y*2.3 + uTime*3.4)*0.3; float amp = 0.012/(1.0 + length(cameraPosition.xz - p)*0.012);
+        vec4 uv = vUv; uv.x += w2*amp*uv.w; uv.y += w2*amp*0.5*uv.w; vec3 refl = texture2DProj(tDiffuse, uv).rgb;
+        gl_FragColor = vec4(mix(vec3(0.012,0.006,0.03), refl, clamp(fres,0.0,1.0)*0.92), 1.0); }` } });
+water.rotation.x = -Math.PI / 2; water.position.set(0, -0.35, -500); water.frustumCulled = false; scene.add(water);
+
+const solids = [];
+const city = buildBeirut(scene, { solids, roadsX, roadsZ, hotel: { x: 82.5, z: 2.5, w: 30, d: 36, h: 44 }, park: { x: 27.5, z: 67.5 } });
+const cor = params.get('corniche') !== '0' ? corniche(scene, {}) : null;
+water.name = 'water';
+scene.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = Math.min(o.material.envMapIntensity ?? 1, 0.45); });
+
+// palms from the game's assets (CC BY 4.0), instanced
+if (params.get('palms') !== '0') {
+  try {
+    const { loadGLB } = await import('./src/realCars.js');
+    const g = await loadGLB('./assets/models/palm_coconut.glb'); const sc = g.scene; sc.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(sc); const k = 10.5 / (bb.max.y - bb.min.y);
+    const spots = []; for (let x = -172; x <= 172; x += 14) if (Math.abs(x + 81) > 7) spots.push([x, -37.7]);
+    for (let x = -176; x <= 176; x += 16) if (Math.abs(x + 81) > 8) spots.push([x + 3, -50.2]);
+    sc.traverse(mesh => { if (!mesh.isMesh) return; const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, spots.length);
+      spots.forEach(([x, z], i) => im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, x, 0)), new THREE.Vector3().setScalar(k)).multiply(mesh.matrixWorld)));
+      if (mesh.material.transparent || mesh.material.alphaTest) { mesh.material.alphaTest = 0.5; mesh.material.transparent = false; mesh.material.side = THREE.DoubleSide; }
+      im.castShadow = true; im.frustumCulled = false; scene.add(im); });
+  } catch (e) { console.warn('palms', e); }
+}
+
+const VIEWS = [
+  { name: 'marina_drive_east', p: [-62, 3.2, -45.5], l: [30, 9, -22] },
+  { name: 'corniche_raouche', p: [-96, 3.2, -57.5], l: [-128, 13, -235] },
+  { name: 'clock_square', p: [-6, 3.0, 47], l: [-27.5, 15, 70] },
+  { name: 'aerial_mountains', p: [30, 75, -125], l: [0, 15, 220] },
+  { name: 'mosque_east', p: [168, 4.5, 35.5], l: [290, 26, 30] },
+  { name: 'heritage_street', p: [-55, 2.2, 42], l: [-55, 7, 140] },
+  { name: 'clock_square_wide', p: [-27.5, 2.4, 44], l: [-27.5, 15, 68] },
+];
+let view = Number(params.get('view') ?? 0);
+function setView(i) { view = i; const v = VIEWS[i]; camera.position.set(...v.p); camera.lookAt(...v.l); sun.position.copy(camera.position).addScaledVector(sunDir, 300); sun.target.position.copy(camera.position).add(new THREE.Vector3(0, 0, 25)); }
+setView(view);
+window.__setView = setView; window.__views = VIEWS.map(v => v.name);
+let frames = 0, last = performance.now(), fps = 0, t = 0;
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05); t += dt;
+  city.update(dt, t); water.material.uniforms.uTime.value = t;
+  renderer.info.reset(); composer.render(); frames++;
+  const now = performance.now(); if (now - last >= 1000) { fps = frames * 1000 / (now - last); frames = 0; last = now; window.__fps = fps;
+    document.getElementById('hud').textContent = params.get('hud') === '0' ? '' : `fps ${fps.toFixed(0)} · calls ${renderer.info.render.calls} · tris ${(renderer.info.render.triangles / 1e6).toFixed(2)}M · ${VIEWS[view].name}`; }
+  requestAnimationFrame(frame);
+}
+renderer.info.autoReset = false;
+window.__hide = (kind, v = false) => scene.traverse(o => { if (o.userData.kind === kind) o.visible = v; });
+window.__hideName = (name, v = false) => { const o = scene.getObjectByName(name); if (o) o.visible = v; };
+await hdrReady;
+window.__stats = city.stats; window.__landmarks = city.landmarks; window.__solids = solids.length;
+window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, programs: renderer.info.programs.length });
+window.__ready = true;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

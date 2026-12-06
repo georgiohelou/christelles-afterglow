@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#190d2b" />
-  <title>Afterglow — A birthday drive for Christelle</title>
-  <meta name="description" content="One night in Solara Bay. A little drive, a few clues, and a rooftop surprise." />
+  <title>Mafia Princess — One night in 04 Bay</title>
+  <meta name="description" content="One night in 04 Bay. A little drive, a few clues, and a rooftop surprise." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23190d2b' stroke='%23ffdf9a' stroke-width='3'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Georgia' font-size='32' fill='%23ffdf9a'%3EC%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,18 +13,19 @@
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     } }
   </script>
 </head>
 <body>
   <div id="game"></div>
+  <div id="loading"><div class="loading-inner"><div class="loading-title">04 BAY</div><div class="loading-track"><i id="loading-bar"></i></div><div class="loading-sub">Loading the night…</div></div></div>
   <div class="vignette"></div>
   <div class="letterbox top"></div><div class="letterbox bottom"></div>
   <header class="topbar hud">
-    <div class="brand"><span class="brand-mark">C</span><span>AFTERGLOW</span></div>
-    <div class="district"><span class="live-dot"></span> SOLARA BAY <i>•</i> 9:42 PM</div>
+    <div class="brand"><span class="brand-mark">C</span><span>MAFIA PRINCESS</span></div>
+    <div class="district"><span class="live-dot"></span> 04 BAY <i>•</i> 7:48 PM</div>
     <button id="sound" class="sound-button" aria-label="Toggle sound">SOUND ON</button>
   </header>
   <section id="mission" class="mission-panel hud">
@@ -50,15 +51,17 @@
     <span><kbd>SHIFT</kbd> RUN / DRIFT</span>
     <span><kbd>SPACE</kbd> HANDBRAKE</span>
     <span><kbd>C</kbd> CAMERA</span>
-    <span>CLICK + MOUSE · LOOK</span>
+    <span>RIGHT MOUSE · AIM</span>
+    <span>CLICK · FIRE (AIMING) / STRIKE</span>
+    <span><kbd>Q</kbd> STRIKE</span>
   </div>
   <div id="fade" class="fade"></div>
   <div id="caption" class="caption"></div>
   <div id="intro" class="intro">
     <div class="intro-wash"></div>
     <div class="intro-content">
-      <div class="intro-eyebrow"><span class="live-dot"></span> ONE NIGHT IN SOLARA BAY</div>
-      <h2>AFTER<br /><em>GLOW</em></h2>
+      <div class="intro-eyebrow"><span class="live-dot"></span> ONE NIGHT IN 04 BAY</div>
+      <h2>MAFIA<br /><em>PRINCESS</em></h2>
       <p class="intro-sub">A little drive. A few clues.<br />A night that belongs to you.</p>
       <button id="start" class="start-button"><span>START THE NIGHT</span><b>↗</b></button>
       <div class="intro-foot">MADE FOR CHRISTELLE <span>✦</span> DECEMBER 7</div>

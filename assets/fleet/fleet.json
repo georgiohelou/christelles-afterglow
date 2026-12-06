@@ -1,0 +1,613 @@
+[
+ {
+  "id": "marina_gt",
+  "file": "marina_gt.glb",
+  "name": "Marina GT",
+  "class": "sport",
+  "hero": true,
+  "length": 4.85,
+  "width": 2.27,
+  "height": 1.48,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#8c1059",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.893,
+    0.399,
+    1.523
+   ],
+   "wheel_FR": [
+    -0.893,
+    0.399,
+    1.524
+   ],
+   "wheel_RL": [
+    0.893,
+    0.399,
+    -1.474
+   ],
+   "wheel_RR": [
+    -0.893,
+    0.399,
+    -1.488
+   ]
+  },
+  "wheelRadius": 0.399,
+  "lights": {
+   "headlight": true,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 175805,
+  "kb": 665,
+  "credit": "\"My Car Project\" by Kamoliddin (komoliddinobidov18) (https://sketchfab.com/3d-models/534aef2dd14e4a978f722a312f14192d), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted, front/rear badge and tyre lettering removed, rims darkened)"
+ },
+ {
+  "id": "riviera_s",
+  "file": "riviera_s.glb",
+  "name": "Riviera S",
+  "class": "sport",
+  "hero": false,
+  "length": 4.6,
+  "width": 2.06,
+  "height": 1.03,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#1c3d8c",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.83,
+    0.333,
+    1.268
+   ],
+   "wheel_FR": [
+    -0.83,
+    0.333,
+    1.268
+   ],
+   "wheel_RL": [
+    0.815,
+    0.359,
+    -1.468
+   ],
+   "wheel_RR": [
+    -0.815,
+    0.359,
+    -1.468
+   ]
+  },
+  "wheelRadius": 0.333,
+  "lights": {
+   "headlight": true,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 135420,
+  "kb": 1067,
+  "credit": "\"Afsona - Modern Electric Vehicle - Hyper Car\" by gbarzu (https://sketchfab.com/3d-models/9fa46080fb204b3ba0c4de40255c57e1), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted, flag decal and display props removed)"
+ },
+ {
+  "id": "corniche_coupe",
+  "file": "corniche_coupe.glb",
+  "name": "Corniche Coupe",
+  "class": "sport",
+  "hero": false,
+  "length": 4.7,
+  "width": 2.28,
+  "height": 1.45,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#a3121a",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.871,
+    0.392,
+    1.302
+   ],
+   "wheel_FR": [
+    -0.871,
+    0.392,
+    1.305
+   ],
+   "wheel_RL": [
+    0.871,
+    0.392,
+    -1.382
+   ],
+   "wheel_RR": [
+    -0.87,
+    0.392,
+    -1.382
+   ]
+  },
+  "wheelRadius": 0.392,
+  "lights": {
+   "headlight": true,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 134372,
+  "kb": 429,
+  "credit": "\"Big SUV-Beta\" by gbarzu (https://sketchfab.com/3d-models/a350878dcff34412a71638ff7665e6cf), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted, ground disc removed)"
+ },
+ {
+  "id": "nocturne",
+  "file": "nocturne.glb",
+  "name": "Nocturne V12",
+  "class": "sport",
+  "hero": false,
+  "length": 4.65,
+  "width": 2.13,
+  "height": 1,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#2a2d33",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.81,
+    0.343,
+    1.157
+   ],
+   "wheel_FR": [
+    -0.81,
+    0.343,
+    1.194
+   ],
+   "wheel_RL": [
+    0.822,
+    0.343,
+    -1.391
+   ],
+   "wheel_RR": [
+    -0.792,
+    0.343,
+    -1.397
+   ]
+  },
+  "wheelRadius": 0.343,
+  "lights": {
+   "headlight": true,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 138201,
+  "kb": 453,
+  "credit": "\"Supercar Zudlic\" by gbarzu (https://sketchfab.com/3d-models/e6866554d6c44aa2a1bead5cccfda1ed), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted, badge removed)"
+ },
+ {
+  "id": "cedar_saloon",
+  "file": "cedar_saloon.glb",
+  "name": "Cedar Saloon",
+  "class": "sedan",
+  "hero": false,
+  "length": 4.95,
+  "width": 2,
+  "height": 1.42,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#1d1f24",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.864,
+    0.377,
+    1.554
+   ],
+   "wheel_FR": [
+    -0.864,
+    0.377,
+    1.554
+   ],
+   "wheel_RL": [
+    0.864,
+    0.377,
+    -1.531
+   ],
+   "wheel_RR": [
+    -0.864,
+    0.377,
+    -1.531
+   ]
+  },
+  "wheelRadius": 0.377,
+  "lights": {
+   "headlight": true,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 136161,
+  "kb": 417,
+  "credit": "\"Generic Electric sedan vector\" by Antonis_zks (https://sketchfab.com/3d-models/95f32d0d23bf4db48b1b28843385685f), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted)"
+ },
+ {
+  "id": "byblos_limousine",
+  "file": "byblos_limousine.glb",
+  "name": "Byblos Limousine",
+  "class": "sedan",
+  "hero": false,
+  "length": 5.3,
+  "width": 2.01,
+  "height": 1.41,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#b8b2a6",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.79,
+    0.351,
+    1.703
+   ],
+   "wheel_FR": [
+    -0.79,
+    0.351,
+    1.703
+   ],
+   "wheel_RL": [
+    0.79,
+    0.351,
+    -1.328
+   ],
+   "wheel_RR": [
+    -0.79,
+    0.351,
+    -1.328
+   ]
+  },
+  "wheelRadius": 0.351,
+  "lights": {
+   "headlight": true,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 86057,
+  "kb": 338,
+  "credit": "\"Gourami - Luxury Saloon\" by Fishboe (ministephen) (https://sketchfab.com/3d-models/bf29aca039c447ab913608e3f6818875), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted, showroom floor/backdrop removed, badges chromed over, number plates blanked)"
+ },
+ {
+  "id": "hamra_hatch",
+  "file": "hamra_hatch.glb",
+  "name": "Hamra Hatch",
+  "class": "sedan",
+  "body": "hatchback",
+  "hero": false,
+  "length": 4.05,
+  "width": 2.1,
+  "height": 1.43,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#5fb4e0",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.721,
+    0.314,
+    1.207
+   ],
+   "wheel_FR": [
+    -0.721,
+    0.314,
+    1.207
+   ],
+   "wheel_RL": [
+    0.727,
+    0.314,
+    -1.275
+   ],
+   "wheel_RR": [
+    -0.727,
+    0.314,
+    -1.313
+   ]
+  },
+  "wheelRadius": 0.314,
+  "lights": {
+   "headlight": false,
+   "taillight": false,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 23424,
+  "kb": 221,
+  "credit": "\"Yukon Compact T2\" by oakar258 (https://sketchfab.com/3d-models/13cc3ffc69964894a2bc94154aed687f), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted, body colour split out of the texture atlas)"
+ },
+ {
+  "id": "bekaa_tourer",
+  "file": "bekaa_tourer.glb",
+  "name": "Bekaa Tourer",
+  "class": "suv",
+  "hero": false,
+  "length": 4.85,
+  "width": 2.12,
+  "height": 1.74,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#3a3f45",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.786,
+    0.38,
+    1.592
+   ],
+   "wheel_FR": [
+    -0.786,
+    0.38,
+    1.593
+   ],
+   "wheel_RL": [
+    0.786,
+    0.38,
+    -1.309
+   ],
+   "wheel_RR": [
+    -0.786,
+    0.38,
+    -1.308
+   ]
+  },
+  "wheelRadius": 0.38,
+  "lights": {
+   "headlight": true,
+   "taillight": false,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 46442,
+  "kb": 249,
+  "credit": "\"Car\" by Bryan (BryanSanchinolo) (https://sketchfab.com/3d-models/e2a25f0ddf884e1e933d09eeaa16c8f9), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted)"
+ },
+ {
+  "id": "service_taxi",
+  "file": "service_taxi.glb",
+  "name": "Corniche Cab",
+  "class": "taxi",
+  "hero": false,
+  "length": 5.2,
+  "width": 2.08,
+  "height": 1.88,
+  "paint": [],
+  "defaultColor": "#e8d64a",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.736,
+    0.334,
+    1.602
+   ],
+   "wheel_FR": [
+    -0.736,
+    0.334,
+    1.602
+   ],
+   "wheel_RL": [
+    0.736,
+    0.334,
+    -1.336
+   ],
+   "wheel_RR": [
+    -0.736,
+    0.334,
+    -1.336
+   ]
+  },
+  "wheelRadius": 0.334,
+  "lights": {
+   "headlight": false,
+   "taillight": false,
+   "glass": false
+  },
+  "flipNose": false,
+  "tris": 68365,
+  "kb": 1324,
+  "credit": "\"2008 Baird Silver Coronet Taxicab\" by Andrew Duong (aduong278) (https://sketchfab.com/3d-models/d4c035d5857f4b49baf2ee27f7051a16), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted)"
+ },
+ {
+  "id": "port_courier",
+  "file": "port_courier.glb",
+  "name": "Port Courier",
+  "class": "van",
+  "hero": false,
+  "length": 6.2,
+  "width": 2.95,
+  "height": 3,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#e9e4d4",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    0.924,
+    0.319,
+    2.132
+   ],
+   "wheel_FR": [
+    -0.924,
+    0.319,
+    2.132
+   ],
+   "wheel_RL": [
+    0.924,
+    0.319,
+    -1.476
+   ],
+   "wheel_RR": [
+    -0.923,
+    0.319,
+    -1.476
+   ]
+  },
+  "wheelRadius": 0.319,
+  "lights": {
+   "headlight": true,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 93249,
+  "kb": 309,
+  "credit": "\"New Van\" by Woody_wu (https://sketchfab.com/3d-models/72bfc1b41979421997a9031b17fddb29), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted)"
+ },
+ {
+  "id": "jounieh_spider",
+  "file": "jounieh_spider.glb",
+  "name": "Jounieh Spider",
+  "class": "convertible",
+  "hero": false,
+  "length": 4.1,
+  "width": 2.35,
+  "height": 1.38,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#c0201f",
+  "wheels": [
+   "wheel_FL",
+   "wheel_FR",
+   "wheel_RL",
+   "wheel_RR"
+  ],
+  "wheelCentres": {
+   "wheel_FL": [
+    1.03,
+    0.414,
+    1.372
+   ],
+   "wheel_FR": [
+    -1.03,
+    0.414,
+    1.372
+   ],
+   "wheel_RL": [
+    1.03,
+    0.414,
+    -1.214
+   ],
+   "wheel_RR": [
+    -1.03,
+    0.414,
+    -1.214
+   ]
+  },
+  "wheelRadius": 0.414,
+  "lights": {
+   "headlight": false,
+   "taillight": true,
+   "glass": true
+  },
+  "flipNose": false,
+  "tris": 134451,
+  "kb": 1437,
+  "credit": "\"Roadster Retro\" by kowalski_30 (https://sketchfab.com/3d-models/9c79155769f64e67b19215e0f70673a6), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted, body colour split out of the texture atlas)"
+ },
+ {
+  "id": "zip_scooter",
+  "file": "zip_scooter.glb",
+  "name": "Zip e-Scooter",
+  "class": "scooter",
+  "hero": false,
+  "length": 1.85,
+  "width": 0.79,
+  "height": 1.39,
+  "paint": [
+   "paint"
+  ],
+  "defaultColor": "#efece6",
+  "wheels": [
+   "wheel_F",
+   "wheel_R"
+  ],
+  "wheelCentres": {
+   "wheel_F": [
+    0,
+    0.211,
+    0.714
+   ],
+   "wheel_R": [
+    0,
+    0.211,
+    -0.568
+   ]
+  },
+  "wheelRadius": 0.211,
+  "lights": {
+   "headlight": true,
+   "taillight": false,
+   "glass": false
+  },
+  "flipNose": false,
+  "tris": 99879,
+  "kb": 263,
+  "credit": "\"Electric Vehicle\" by LRURI01 (https://sketchfab.com/3d-models/9dc0ed726d784d9db1c7f9f3ed194619), CC BY 4.0 — modified (renamed, rescaled, decimated, repainted)"
+ }
+]

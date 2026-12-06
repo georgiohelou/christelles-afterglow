@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Afterglow · postfx A/B test</title>
+  <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#hud{position:fixed;left:8px;top:6px;font:12px monospace;color:#fff;text-shadow:0 0 3px #000;z-index:2}</style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+<div id="hud"></div>
+<script type="module">
+// Test page for src/postfx.js.  URL params:
+//   pfx=1|0        new pipeline / main.js's current chain (A/B)
+//   q=high|medium  quality (pfx=1), auto=1 enables the fps auto-downgrade
+//   light=preset   apply LIGHTING_PRESET (pfx=1 only)    cine=1  DOF on (focus=, ap=)
+//   ao=debug       show the AO buffer                      avatar=0 skip Christelle
+//   cam=px,py,pz,lx,ly,lz  camera override
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { buildWorld, LAYOUT } from './src/world.js';
+import { buildMarina } from './src/marina.js';
+import { makeRealCar } from './src/realCars.js';
+import { createPostFX, applyLightingPreset } from './src/postfx.js';
+
+const params = new URLSearchParams(location.search);
+const PFX = params.get('pfx') !== '0';
+const hud = document.getElementById('hud');
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const DPR = Math.min(devicePixelRatio || 1, 1.75);
+renderer.setPixelRatio(DPR);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = Number(params.get('exp') ?? 0.8);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x47204f, 0.0024);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2200);
+camera.layers.enable(1);
+
+// ---------- sky dome + IBL (copied from main.js) ----------
+const HDR_ROT = 0.658 - Math.atan2(LAYOUT.sunDir.z, LAYOUT.sunDir.x) - 0.45;
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1500, 64, 32), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { tSky: { value: null }, uRot: { value: HDR_ROT }, uExposure: { value: Number(params.get('sky') ?? 0.25) } },
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize((modelMatrix*vec4(position,1.0)).xyz - cameraPosition); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tSky; uniform float uRot; uniform float uExposure; varying vec3 vDir;
+    void main(){
+      vec3 d = normalize(vDir);
+      float h = d.y;
+      float ang = atan(d.z, d.x) + uRot;
+      float hs = max(h - 0.075, 0.002);
+      vec2 uv = vec2(fract(ang / 6.2831853 + 0.5), asin(clamp(hs, -1.0, 1.0)) / 3.1415927 + 0.5);
+      vec3 c = texture2D(tSky, uv).rgb;
+      float sunL = max(max(c.r, c.g), c.b); c = c / max(1.0, sunL / 5.0);
+      vec3 low = vec3(1.05, 0.72, 0.86), high = vec3(0.78, 0.48, 1.05);
+      c *= mix(low, high, smoothstep(0.02, 0.45, h));
+      c += vec3(0.08, 0.01, 0.1) * smoothstep(0.1, 0.8, h);
+      if (h < 0.0) c = mix(c, vec3(0.25, 0.08, 0.2), smoothstep(0.0, -0.05, h));
+      gl_FragColor = vec4(c * uExposure, 1.0);
+    }`,
+}));
+skyDome.frustumCulled = false; skyDome.renderOrder = -10;
+const hdrReady = new Promise(res => new RGBELoader().load('./assets/hdri/sky_2k.hdr', tex => {
+  skyDome.material.uniforms.tSky.value = tex; scene.add(skyDome);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(tex).texture; scene.environmentIntensity = Number(params.get('env') ?? 0.25);
+  scene.environmentRotation.set(0, -HDR_ROT, 0);
+  pmrem.dispose(); res();
+}));
+const hemi = new THREE.HemisphereLight(0xc99ae6, 0x140818, 0.4); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xff9f86, 2.1);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 400 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const rim = new THREE.DirectionalLight(0x7fb8ff, 0.5); rim.position.set(80, 40, 120); scene.add(rim);
+
+// ---------- post chain: A = main.js today, B = postfx.js ----------
+let fx = null, composerA = null, gradeA = null;
+if (PFX) {
+  const q = params.get('q') || 'high';
+  fx = createPostFX({ THREE, renderer, scene, camera, sizes: { width: innerWidth, height: innerHeight }, options: { quality: q, autoQuality: params.get('auto') === '1', fogOptions: { sunDir: LAYOUT.sunDir } } });
+  if (params.get('light') === 'preset') applyLightingPreset({ THREE, renderer, sun, hemi, rim, quality: q });
+  if (params.get('cine') === '1') { fx.setCinematic(true); fx.setDOF(Number(params.get('focus') ?? 8), Number(params.get('ap') ?? 1)); }
+  if (params.get('ao') === 'debug') { fx.params.aoIntensity = 1; fx.params.lutIntensity = 0; }
+  for (const k of ['aoRadius', 'aoIntensity', 'bloomStrength', 'bloomThreshold', 'streakStrength', 'grain', 'vignette', 'chromatic', 'lutIntensity']) if (params.has(k)) fx.params[k] = Number(params.get(k));
+  window.__fx = fx;
+} else {
+  const rt = new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: 4 });
+  composerA = new EffectComposer(renderer, rt);
+  composerA.addPass(new RenderPass(scene, camera));
+  composerA.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 1.15));
+  composerA.addPass(new OutputPass());
+  gradeA = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAspect: { value: innerWidth / innerHeight } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uAspect; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.0) * 43758.5453); }
+      void main(){
+        vec2 d = vUv - 0.5;
+        float ca = dot(d, d) * 0.006;
+        vec3 c = vec3(texture2D(tDiffuse, vUv + d*ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d*ca).b);
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        vec3 shadows = vec3(0.10, 0.02, 0.16), highs = vec3(1.0, 0.86, 0.80);
+        c = mix(c + shadows * (1.0 - smoothstep(0.0, 0.45, l)) * 0.55, c * highs * 1.06, smoothstep(0.45, 1.0, l) * 0.5);
+        c = mix(vec3(l), c, 1.12);
+        c = c * c * (3.0 - 2.0 * c) * 0.35 + c * 0.65;
+        float v = smoothstep(0.95, 0.25, length(d * vec2(uAspect, 1.0) * 0.85));
+        c *= mix(0.62, 1.0, v);
+        c += (h(vUv * 1000.0) - 0.5) * 0.028;
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  composerA.addPass(gradeA);
+}
+
+// ---------- world (the game's real builders) ----------
+const world = buildWorld(scene);
+await buildMarina(scene, world).catch(e => console.warn('marina failed', e));
+scene.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.isMeshPhysicalMaterial) o.material.envMapIntensity = Math.min(o.material.envMapIntensity ?? 1, 0.45); });
+
+// wet streets overlay (copied from main.js) - checks the Reflector texture still feeds it
+const wet = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  let seed = 9; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#2a2a2a'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 40; i++) { const x = r() * 512, y = r() * 512, rad = 20 + r() * 70; const grd = g.createRadialGradient(x, y, 0, x, y, rad); grd.addColorStop(0, 'rgba(255,255,255,0.95)'); grd.addColorStop(0.65, 'rgba(255,255,255,0.7)'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.beginPath(); g.ellipse(x, y, rad * (0.7 + r()), rad * 0.45, r() * 3, 0, Math.PI * 2); g.fill(); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const texMat = new THREE.Matrix4();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(400, 260), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { tDiffuse: { value: world.water.getRenderTarget().texture }, uTexMat: { value: texMat }, tPuddle: { value: tex }, uTime: { value: 0 } },
+    vertexShader: 'uniform mat4 uTexMat; varying vec4 vUv; varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vUv = uTexMat*vec4(vW.x, -0.35, vW.z, 1.0); gl_Position = projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tPuddle; uniform float uTime; varying vec4 vUv; varying vec3 vW;
+      void main(){
+        if (vW.z < -52.8) discard;
+        float puddle = texture2D(tPuddle, vW.xz / 46.0).r;
+        float sheen = 0.35 + 0.65 * smoothstep(0.25, 0.8, puddle);
+        vec4 uv = vUv;
+        float rip = sin(vW.x*1.7 + uTime*0.8) * cos(vW.z*1.3 - uTime*0.6);
+        uv.x += rip * 0.0025 * (1.0 - puddle) * uv.w;
+        vec3 refl = texture2DProj(tDiffuse, uv).rgb;
+        vec3 V = normalize(cameraPosition - vW);
+        float fres = 0.05 + 0.95 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
+        float lum = dot(refl, vec3(0.3, 0.55, 0.15));
+        vec3 col = refl * mix(0.16, 1.1, smoothstep(0.6, 2.0, lum));
+        gl_FragColor = vec4(col * sheen * (0.3 + 0.9 * fres), 1.0);
+      }`,
+  }));
+  m.rotation.x = -Math.PI / 2; m.position.set(0, 0.075, 72); m.layers.set(1); m.renderOrder = 2;
+  m.onBeforeRender = () => { texMat.multiplyMatrices(world.water.material.uniforms.textureMatrix.value, new THREE.Matrix4().copy(world.water.matrixWorld).invert()); };
+  scene.add(m); return m;
+})();
+
+// cars (same placement maths as main.js placeCar)
+const CARS = [['car038', 0xa80f5a, -60.2, -42.6, 0], ['car040', 0x1b1f3a, -53.5, -49.2, Math.PI], ['car039', 0xe6c9a4, -45.5, -42.8, 0.15]];
+await Promise.all(CARS.map(async ([k, col, x, z, h]) => {
+  try { const m = await makeRealCar(k, col); m.position.set(x, 0, z); m.rotation.y = h + Math.PI / 2; scene.add(m); } catch (e) { console.warn('car failed', k, e); }
+}));
+if (params.get('avatar') !== '0') {
+  try {
+    const { loadChristelle } = await import('./src/avatarReal.js');
+    const rig = await loadChristelle(); rig.root.position.set(-63.5, 0, -45.9); rig.root.rotation.y = Math.PI / 2 - 0.5; scene.add(rig.root);
+    window.__rig = rig;
+  } catch (e) { console.warn('avatar failed', e); }
+}
+await hdrReady;
+
+// camera: low street view
+const cam = (params.get('cam') || '-68.6,1.75,-45.3,-48,2.5,-47.6').split(',').map(Number);
+camera.position.set(cam[0], cam[1], cam[2]); camera.lookAt(cam[3], cam[4], cam[5]);
+sun.target.position.set(-62, 0, -45);
+sun.position.set(-62 + LAYOUT.sunDir.x * 160, 110, -45 + LAYOUT.sunDir.z * 160);
+
+if (fx && params.get('ao') === 'debug') {
+  // AO-only view: replace final input with AO buffer
+  const fp = fx.passes.finalPass; const orig = fp.render.bind(fp);
+  fp.render = (r, w, rb) => { orig(r, w, { texture: fx.passes.gtao.gtaoMap }); };
+  renderer.toneMapping = THREE.NoToneMapping; fx.params.vignette = 0; fx.params.grain = 0; fx.params.chromatic = 0;
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (fx) fx.setSize(innerWidth, innerHeight); else { renderer.setSize(innerWidth, innerHeight); composerA.setSize(innerWidth, innerHeight); }
+});
+
+let elapsed = 0; const clock = new THREE.Clock();
+function frame(dt) {
+  elapsed += dt;
+  world.water.material.uniforms.uTime.value = elapsed; wet.material.uniforms.uTime.value = elapsed;
+  if (window.__rig?.update) window.__rig.update(dt, 0);
+  if (fx) fx.render(dt); else { gradeA.uniforms.uTime.value = elapsed % 10; composerA.render(); }
+}
+let rafCount = 0;
+function loop() { requestAnimationFrame(loop); rafCount++; frame(Math.min(clock.getDelta(), 0.05)); }
+loop();
+
+// measurement helpers for the Playwright harness
+window.__measure = (ms = 2000) => new Promise(res => { const c0 = rafCount, t0 = performance.now(); setTimeout(() => res((rafCount - c0) * 1000 / (performance.now() - t0)), ms); });
+window.__bench = (n = 40) => { // synchronous GPU-bound ms/frame (readPixels forces completion)
+  const gl = renderer.getContext(), px = new Uint8Array(4);
+  frame(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) { frame(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  return (performance.now() - t0) / n;
+};
+// in-page A/B: build the other chain too (with ?both=1) so both can be timed under the same GPU load
+window.__benchRaw = (n = 20) => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.setRenderTarget(null);
+  renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; };
+window.__count = () => { renderer.info.autoReset = false; renderer.info.reset(); frame(1/60); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.autoReset = true; let n = 0; scene.traverse(() => n++); r.objects = n; return r; };
+window.__benchScene = (n = 15) => { // scene only, straight to canvas, no post (for relative post cost)
+  const gl = renderer.getContext(), px = new Uint8Array(4);
+  renderer.setRenderTarget(null); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  return { ms: (performance.now() - t0) / n, calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+};
+window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio(), q: fx?.params.quality, stats: fx?.stats });
+setTimeout(() => { window.__ready = true; }, 1500);
+setInterval(() => { hud.textContent = (PFX ? 'postfx ' + fx.params.quality : 'baseline (main.js chain)') + (fx ? ' · fps ' + fx.stats.fps.toFixed(0) : ''); }, 500);
+</script>
+</body>
+</html>

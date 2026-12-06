@@ -121,7 +121,7 @@ function makeNeonSign() {
     if (p > 0.85) {
       const a = Math.min(1, (p - 0.85) / 0.15);
       g.globalAlpha = a; g.font = '700 46px "DM Sans", Arial'; g.letterSpacing = '18px';
-      neonText(g, '✦  AFTERGLOW  ·  DEC 7  ✦', W / 2, 545, '#c9f2ff', '#62d6ff');
+      neonText(g, '✦  MAFIA PRINCESS  ·  DEC 7  ✦', W / 2, 545, '#c9f2ff', '#62d6ff');
       g.globalAlpha = 1;
     }
     tex.needsUpdate = true;
@@ -141,7 +141,7 @@ export class Fireworks {
   constructor(scene, onBurst) {
     this.scene = scene; this.onBurst = onBurst; this.items = []; this.rockets = [];
     this.palette = [[1, 0.6, 0.15], [1, 0.18, 0.6], [0.3, 0.75, 1], [1, 0.85, 0.5], [0.75, 0.3, 1]];
-    this.flashes = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 170, 1.3); scene.add(l); return { l, t: 9 }; });
+    this.flashes = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 170, 1.3); /* not added to the scene (shader cost) */ return { l, t: 9 }; });
     this.fi = 0;
   }
   launch(from, to, color) {

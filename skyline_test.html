@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Skyline test</title>
+  <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#info{position:fixed;left:8px;top:6px;color:#fff;font:12px monospace;opacity:.7}</style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+<div id="info"></div>
+<script type="module">
+// Stand-alone harness for src/skyline.js: same renderer/post/fog/HDR sky dome/water reflector set-up as main.js + world.js.
+// ?view=ground|roof|ground2|roof2   ?nosky   ?t=seconds
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { buildSkyline } from './src/skyline.js';
+
+const params = new URLSearchParams(location.search);
+const sunDir = new THREE.Vector3(0.76, 0.1, -0.65).normalize();
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const DPR = Math.min(devicePixelRatio || 1, 1.75);
+renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = Number(params.get('exp') ?? 0.8);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x47204f, 0.0024);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 2200);
+const rt = new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), Number(params.get('bloom') ?? 0.32), 0.55, Number(params.get('bth') ?? 1.15)));
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAspect: { value: innerWidth / innerHeight } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uAspect; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.0) * 43758.5453); }
+    void main(){
+      vec2 d = vUv - 0.5;
+      float ca = dot(d, d) * 0.006;
+      vec3 c = vec3(texture2D(tDiffuse, vUv + d*ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d*ca).b);
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      vec3 shadows = vec3(0.10, 0.02, 0.16), highs = vec3(1.0, 0.86, 0.80);
+      c = mix(c + shadows * (1.0 - smoothstep(0.0, 0.45, l)) * 0.55, c * highs * 1.06, smoothstep(0.45, 1.0, l) * 0.5);
+      c = mix(vec3(l), c, 1.12);
+      c = c * c * (3.0 - 2.0 * c) * 0.35 + c * 0.65;
+      float v = smoothstep(0.95, 0.25, length(d * vec2(uAspect, 1.0) * 0.85));
+      c *= mix(0.62, 1.0, v);
+      c += (h(vUv * 1000.0) - 0.5) * 0.028;
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+});
+composer.addPass(grade);
+
+const HDR_ROT = Number(params.get('rot') ?? (0.658 - Math.atan2(sunDir.z, sunDir.x) - 0.45));
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1500, 64, 32), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { tSky: { value: null }, uRot: { value: HDR_ROT }, uExposure: { value: Number(params.get('sky') ?? 0.25) } },
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize((modelMatrix*vec4(position,1.0)).xyz - cameraPosition); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tSky; uniform float uRot; uniform float uExposure; varying vec3 vDir;
+    void main(){
+      vec3 d = normalize(vDir);
+      float h = d.y;
+      float ang = atan(d.z, d.x) + uRot;
+      float hs = max(h - 0.075, 0.002);
+      vec2 uv = vec2(fract(ang / 6.2831853 + 0.5), asin(clamp(hs, -1.0, 1.0)) / 3.1415927 + 0.5);
+      vec3 c = texture2D(tSky, uv).rgb;
+      float sunL = max(max(c.r, c.g), c.b); c = c / max(1.0, sunL / 5.0);
+      vec3 low = vec3(1.05, 0.72, 0.86), high = vec3(0.78, 0.48, 1.05);
+      c *= mix(low, high, smoothstep(0.02, 0.45, h));
+      c += vec3(0.08, 0.01, 0.1) * smoothstep(0.1, 0.8, h);
+      if (h < 0.0) c = mix(c, vec3(0.25, 0.08, 0.2), smoothstep(0.0, -0.05, h));
+      gl_FragColor = vec4(c * uExposure, 1.0);
+    }`,
+}));
+skyDome.frustumCulled = false; skyDome.renderOrder = -10;
+let hdrReady = false;
+if (!params.has('nosky')) new RGBELoader().load('./assets/hdri/sky_2k.hdr', tex => {
+  skyDome.material.uniforms.tSky.value = tex; scene.add(skyDome);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(tex).texture; scene.environmentIntensity = 0.25;
+  scene.environmentRotation.set(0, -HDR_ROT, 0); pmrem.dispose(); hdrReady = true;
+}); else { scene.background = new THREE.Color(0x6a3a6a); hdrReady = true; }
+scene.add(new THREE.HemisphereLight(0xc99ae6, 0x140818, 0.4));
+const sun = new THREE.DirectionalLight(0xff9f86, 2.1); sun.position.copy(sunDir).multiplyScalar(200); scene.add(sun);
+
+// water: same Reflector + shader as world.js
+const water = new Reflector(new THREE.PlaneGeometry(1800, 900), {
+  textureWidth: 1024, textureHeight: 512, clipBias: 0.003, multisample: 0,
+  shader: {
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTime: { value: 0 }, uSunX: { value: 0 } },
+    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix*vec4(position,1.0); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `
+      uniform vec3 color; uniform sampler2D tDiffuse; uniform float uTime; uniform float uSunX; varying vec4 vUv; varying vec3 vW;
+      void main(){
+        vec3 V = normalize(cameraPosition - vW);
+        float fres = 0.08 + 0.92*pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
+        vec2 p = vW.xz;
+        float w1 = sin(p.x*0.31 + uTime*1.1 + sin(p.y*0.23)) + sin(p.y*0.83 - uTime*1.5 + p.x*0.07);
+        float w2 = sin((p.x+p.y)*1.9 + uTime*2.6)*0.5 + sin(p.x*3.1 - p.y*2.3 + uTime*3.4)*0.3 + sin(p.y*5.3 + uTime*4.1)*0.2;
+        float dist = length(cameraPosition.xz - p);
+        float amp = 0.012 / (1.0 + dist*0.012);
+        vec4 uv = vUv; uv.x += (w1*0.4 + w2) * amp * uv.w; uv.y += w2 * amp * 0.5 * uv.w;
+        vec3 refl = texture2DProj(tDiffuse, uv).rgb;
+        vec3 deep = vec3(0.012, 0.006, 0.03);
+        vec3 c = mix(deep, refl, clamp(fres, 0.0, 1.0) * 0.92);
+        float width = 22.0 + (-vW.z) * 0.05;
+        float col = exp(-pow((vW.x - uSunX) / width, 2.0)) * smoothstep(-40.0, -200.0, vW.z);
+        float glit = smoothstep(0.7, 1.0, w2*0.5+0.5);
+        c += vec3(1.0, 0.5, 0.3) * col * glit * 0.9;
+        c += vec3(1.0, 0.6, 0.7) * pow(clamp(w2*0.5+0.5,0.0,1.0), 18.0) * 0.12;
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  },
+});
+water.rotation.x = -Math.PI / 2; water.position.set(0, -0.35, -500); water.frustumCulled = false;
+water.material.uniforms.uSunX.value = sunDir.x / -sunDir.z * 250;
+scene.add(water);
+// a strip of near promenade so the foreground is not empty
+const prom = new THREE.Mesh(new THREE.BoxGeometry(600, 1.2, 60), new THREE.MeshStandardMaterial({ color: 0x3e2834, roughness: 0.5 }));
+prom.position.set(0, -0.5, -23); scene.add(prom);
+
+const sky = buildSkyline(scene, { THREE, sunDir, shoreZ: -330 });
+
+const VIEWS = {
+  ground: { pos: [-68.6, 1.75, -45.3], look: [60, 25, -330], fov: 52 },
+  ground2: { pos: [-68.6, 1.75, -45.3], look: [-48, 2.5, -47.6], fov: 52 },     // main.js HERO framing (east along the promenade)
+  ground3: { pos: [-68.6, 1.75, -45.3], look: [-120, 20, -330], fov: 52 },
+  roof: { pos: [82.5, 46, 2.5], look: [250, 40, -330], fov: 50 },
+  roof2: { pos: [82.5, 46, 2.5], look: [-60, 30, -330], fov: 50 },
+  tele: { pos: [-68.6, 1.75, -45.3], look: [260, 40, -330], fov: 22 },
+};
+function setView(name) {
+  const v = VIEWS[name] || VIEWS.ground;
+  camera.position.set(...v.pos); camera.lookAt(new THREE.Vector3(...v.look)); camera.fov = v.fov; camera.updateProjectionMatrix();
+}
+setView(params.get('view') || 'ground');
+window.__setView = setView;
+let t = Number(params.get('t') ?? 0);
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05); t += dt;
+  water.material.uniforms.uTime.value = t; grade.uniforms.uTime.value = t;
+  sky.update(dt, t);
+  renderer.info.reset();
+  composer.render();
+  document.getElementById('info').textContent = `calls ${renderer.info.render.calls} tris ${renderer.info.render.triangles}`;
+  requestAnimationFrame(frame);
+}
+renderer.info.autoReset = false;
+frame();
+setInterval(() => { window.__ready = hdrReady; }, 200);
+window.__skyline = sky; window.__renderer = renderer;
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+</script>
+</body>
+</html>

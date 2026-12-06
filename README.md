@@ -1,8 +1,8 @@
-# Afterglow — Christelle's birthday drive
+# Mafia Princess — Christelle's birthday night in 04 Bay
 
-A browser-first Three.js driving adventure made for Christelle. One night in Solara Bay:
+A browser-first Three.js driving adventure made for Christelle. One night in 04 Bay:
 a pink-violet sunset waterfront, wet neon streets, four cars to switch between, three clues,
-and a rooftop birthday reveal at Hotel Solara.
+and a rooftop birthday reveal at Hotel 04.
 
 ## Play
 

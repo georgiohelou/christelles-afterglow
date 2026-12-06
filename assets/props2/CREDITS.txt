@@ -1,0 +1,23 @@
+CREDITS for assets/props2 (all files processed: Draco geometry, WebP textures <=1024px, rescaled to metres, Y-up, base at y=0, centred in X/Z).
+Third-party models obtained via the Objaverse mirror of Sketchfab (huggingface.co/datasets/allenai/objaverse); per-object license verified in Objaverse metadata.
+CC BY 4.0 = https://creativecommons.org/licenses/by/4.0/  |  CC0 1.0 = https://creativecommons.org/publicdomain/zero/1.0/
+
+rose_bush.glb — "Rose bush" by RosticOstafi (Sketchfab), https://sketchfab.com/3d-models/3f97dc47b0fd4b1382f169d2f1d3b309 — licensed under CC BY 4.0. Modified: flower texture hue-shifted to magenta; plant materials set to alpha MASK, metallic 0.
+bush_photoreal.glb — "Photorealistic Bush" by Adrian Sheremet (adriansheremet), https://sketchfab.com/3d-models/8db54bf299954daa9ee29b233e923672 — licensed under CC BY 4.0. Modified: leaf materials set to alpha MASK.
+hedge_fence.glb — "Hedge / green fence" by Kirill Chechin (k.che4in), https://sketchfab.com/3d-models/617f53a453ff4eb3be95d0e5bbe6a882 — licensed under CC BY 4.0. Modified: optimised/rescaled.
+jasmine.glb — "Jasmine" by SCADL & Co (scadl), https://sketchfab.com/3d-models/7ccfc2b34bcb45a2b46cef3d3ba15f5d — licensed under CC BY 4.0. Modified: optimised/rescaled.
+azalea_pot.glb — "Azalea" by Lassi Kaukonen (thesidekick), https://sketchfab.com/3d-models/fae7c1ccc8d9405f859e4920787c1c08 — licensed under CC BY 4.0. Modified: mesh simplified to ~200k tris.
+garden_urn.glb — "Garden Urn" by Lyskilde (longtail), https://sketchfab.com/3d-models/c0c7f5fa24704a23b0f3cbdd689b8176 — licensed under CC BY 4.0. Modified: purple flowers hue-shifted to magenta-pink.
+geranium.glb — "Geranium Game Asset" by wilsonghm99 (Sketchfab), https://sketchfab.com/3d-models/8dd8f987f9d64dc3a6f17d9e880d0563 — licensed under CC BY 4.0. Modified: red petals hue-shifted to pink.
+cafe_umbrella.glb — "White outdoor Umbrella" by Ngo.Phuoc.Truong (Sketchfab), https://sketchfab.com/3d-models/d6c9705a4f8e421ea473196ab9910088 — licensed under CC BY 4.0. Modified: optimised/rescaled.
+bench_bin.glb — "Bench" by Spark (sparkb), https://sketchfab.com/3d-models/07fb4d364c0c4555a14c86e915542378 — licensed under CC BY 4.0. Modified: optimised/rescaled.
+bollard_concrete.glb — "Concrete Bollard Scan 01 | Retopologized" by Kai Moisch (kaimoisch), https://sketchfab.com/3d-models/f475b7954bae4acdb00183171744aece — licensed under CC BY 4.0. Modified: spec-gloss converted to metal-rough.
+sailboat.glb — "Sailboat" by Sergei (sergeif), https://sketchfab.com/3d-models/76d0b1e24be14d2f9a524bfce3001aeb — licensed under CC BY 4.0. Modified: optimised/rescaled.
+speedboat_cruiser.glb — "Small Yacht" by Miguelangelo Rosario (miguelangelo2k), https://sketchfab.com/3d-models/09a9fc4a0061464fba1bc3ba76848869 — licensed under CC BY 4.0. Modified: manufacturer logo decal and signature textures blanked, dash-screen label blurred.
+motorboat_small.glb — "Small Motorboat" by Tijmen Matthys (tijmenmatthys), https://sketchfab.com/3d-models/b488d632a4804cd783e9ef009976bcd4 — licensed under CC BY 4.0. Modified: outboard-motor brand text painted out; spec-gloss converted to metal-rough.
+dock_cleat.glb — "Dock Cleat" by buggyprince (Sketchfab), https://sketchfab.com/3d-models/421736f05c1a452f8f25b21ab6a020f0 — licensed under CC BY 4.0. Modified: optimised/rescaled.
+mooring_bollard.glb — "St Katharine Docks Bollard" by artfletch (Sketchfab), https://sketchfab.com/3d-models/c4c3548d6aab46c9ae40a2c86ea01c3f — licensed under CC BY 4.0. Modified: mesh simplified to ~92k tris; unlit material changed to lit PBR.
+lifebuoy.glb — "Lifebuoy" by Hank Kaamura, Poly Haven (https://polyhaven.com/a/lifebuoy) — CC0 1.0. Modified: optimised.
+metal_trash_can.glb — "Metal Trash Can" by GurJas Studios, Poly Haven (https://polyhaven.com/a/metal_trash_can) — CC0 1.0. Modified: optimised.
+tex/wood_floor_deck_*_1k.jpg — "Wood Floor Deck" by Dimitrios Savva, Poly Haven (https://polyhaven.com/a/wood_floor_deck) — CC0 1.0.
+tex/weathered_planks_*_1k.jpg — "Weathered Planks" by Dario Barresi & Dimitrios Savva, Poly Haven (https://polyhaven.com/a/weathered_planks) — CC0 1.0.

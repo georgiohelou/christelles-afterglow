@@ -22,11 +22,11 @@ const M = {
 function lathe(points, mat, segs = 28) {
   return new THREE.Mesh(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segs), mat);
 }
-function tube(points, radius, mat, seg = 24, radial = 6) {
+export function tube(points, radius, mat, seg = 24, radial = 6) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
   return new THREE.Mesh(new THREE.TubeGeometry(curve, seg, radius, radial, false), mat);
 }
-function hairShell() {
+export function hairShell() {
   // a long, voluminous, wavy mass that sits behind the shoulders
   const U = 44, V = 46, a0 = 1.62;
   const pos = [], idx = [], uvs = [];
@@ -35,12 +35,12 @@ function hairShell() {
     for (let i = 0; i <= U; i++) uvs.push(i / U, 1 - v);
     for (let i = 0; i <= U; i++) {
       const u = i / U; const a = -a0 + u * a0 * 2;
-      const len = 0.86 - Math.pow(Math.abs(a) / a0, 2) * 0.2 + Math.sin(a * 6.0) * 0.035;
+      const len = 0.98 - Math.pow(Math.abs(a) / a0, 2) * 0.22 + Math.sin(a * 6.0) * 0.05;
       const y = 0.11 - v * len;
       const swell = Math.sin(Math.min(1, v * 1.7) * Math.PI * 0.5);
-      const wave = Math.sin(v * 15.0 + a * 2.2) * 0.026 * v + Math.sin(v * 7.0 - a * 4.0) * 0.014 * v + Math.sin(a * 14.0 + v * 5.0) * 0.008 * v;
-      const rx = 0.122 + swell * 0.1 + wave - Math.pow(Math.max(0, v - 0.85) / 0.15, 2) * 0.03;
-      const rz = 0.118 + swell * 0.115 + wave * 0.8;
+      const wave = Math.sin(v * 13.0 + a * 2.2) * 0.042 * v + Math.sin(v * 7.0 - a * 4.0) * 0.02 * v + Math.sin(a * 16.0 + v * 6.0) * 0.012 * (0.3 + v);
+      const rx = 0.124 + swell * 0.13 + wave - Math.pow(Math.max(0, v - 0.88) / 0.12, 2) * 0.04;
+      const rz = 0.12 + swell * 0.13 + wave * 0.9;
       pos.push(Math.sin(a) * rx, y, -Math.cos(a) * rz - swell * 0.04);
     }
   }
@@ -71,7 +71,7 @@ function hairTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 2; t.anisotropy = 8;
   return t;
 }
-function ribbon(pts, width, side, color) {
+export function ribbon(pts, width, side, color) {
   // a wavy lock of hair: a curved strip that is slightly domed across its width
   const curve = new THREE.CatmullRomCurve3(pts);
   const N = 48, pos = [], idx = [];
@@ -157,7 +157,7 @@ export function makeAvatar() {
     const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.07, 6), M.gold); heel.position.set(0, -0.965, -0.06); pivot.add(heel);
     legs.push(pivot);
   }
-  const pelvis = lathe([[0.0, -0.1], [0.18, -0.1], [0.2, 0.0], [0.175, 0.1], [0.15, 0.16]], M.ivory); pelvis.scale.z = 0.72; hips.add(pelvis);
+  const pelvis = lathe([[0.0, -0.12], [0.165, -0.12], [0.178, -0.02], [0.16, 0.08], [0.148, 0.16]], M.ivory); pelvis.scale.z = 0.68; hips.add(pelvis);
 
   // ---------- torso: fitted waistcoat with deep V and gold buttons ----------
   const spine = new THREE.Group(); spine.position.y = 0.14; hips.add(spine);
@@ -303,8 +303,8 @@ export function animateAvatar(rig, dt, speed, pose = 'auto') {
     lerp(rig.legs[0].rotation, 'x', 0.22); lerp(rig.legs[1].rotation, 'x', 0.05);
     lerp(rig.legs[0].rotation, 'z', -0.06); lerp(rig.legs[1].rotation, 'z', 0.1);
     const [L, Rr] = rig.arms;
-    lerp(L.shoulder.rotation, 'x', 0.35); lerp(L.shoulder.rotation, 'z', -0.5); lerp(L.elbow.rotation, 'x', -0.3);
-    lerp(Rr.shoulder.rotation, 'x', 0.55); lerp(Rr.shoulder.rotation, 'z', 0.42); lerp(Rr.elbow.rotation, 'x', -0.15);
+    lerp(L.shoulder.rotation, 'x', 0.12); lerp(L.shoulder.rotation, 'z', -0.12); lerp(L.elbow.rotation, 'x', -0.35);
+    lerp(Rr.shoulder.rotation, 'x', 0.42); lerp(Rr.shoulder.rotation, 'z', 0.12); lerp(Rr.elbow.rotation, 'x', -0.08);
     rig.hips.position.y = 0.985 + Math.sin(rig.t * 1.3) * 0.004;
     lerp(rig.hips.rotation, 'y', 0.12); lerp(rig.spine.rotation, 'y', -0.1); lerp(rig.spine.rotation, 'x', 0.02);
     lerp(rig.head.rotation, 'y', -0.16 + Math.sin(rig.t * 0.4) * 0.04); lerp(rig.head.rotation, 'x', -0.04);

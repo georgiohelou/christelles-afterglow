@@ -1,0 +1,13 @@
+Character models and animations from the Microsoft Rocketbox Avatar Library, MIT License, (c) 2020 Microsoft.
+https://github.com/microsoft/Microsoft-Rocketbox
+
+Files (converted FBX -> GLB with FBX2glTF; .tga textures -> .png, downscaled to <=1024 px):
+  Business_Male_01.glb, m005_*.png   <- Assets/Avatars/Professions/Business_Male_01
+  Business_Male_04.glb, m015_*.png   <- Assets/Avatars/Professions/Business_Male_04
+  Business_Male_05.glb, m016_*.png   <- Assets/Avatars/Professions/Business_Male_05
+  idle.glb   <- Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx
+  alert.glb  <- Assets/Animations/all_animations_max_motextr_static/m_idle_angry_01.max.fbx
+  walk.glb   <- Assets/Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx
+  run.glb    <- Assets/Animations/all_animations_max_motextr_xy/m_run_neutral_01.max.fbx
+
+MIT License text: https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE
