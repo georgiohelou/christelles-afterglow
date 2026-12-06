@@ -150,7 +150,7 @@ export function createGaelle({ THREE = THREE_NS, scene } = {}) {
   }
 
   const api = {
-    ready, root, get state() { return st.mode; }, get position() { return { x: st.x, z: st.z, heading: st.heading }; },
+    ready, root, get state() { return st.mode; }, get position() { return { x: st.x, z: st.z, heading: st.heading }; }, get car() { return st.car; },
     /** Stand at (x, z) facing `heading` (forward = (cos h, 0, -sin h)). Optional y (rooftop). */
     standAt(x, z, heading = 0, y = 0) {
       detach();

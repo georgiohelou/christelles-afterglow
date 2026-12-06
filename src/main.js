@@ -324,6 +324,31 @@ const makeLife = () => params.has('nolife') ? null : createLife({
 const gaelle = createGaelle({ THREE, scene });
 let passenger = null;
 gaelle.ready.then(() => { window.__boostEnv?.(gaelle.root); if (!passenger && mode !== 'finale') { gaelle.standAt(27.5, -26.5, Math.PI / 2); gaelle.wave(true); } }).catch(e => console.warn('[gaelle]', e));
+const isBike = c => !!c && (c.kind === 'scooter' || /scooter|moto|bike/i.test(c.model || ''));
+// Gaelle, once she's with Christelle: rides along in cars, never on a motorcycle. Otherwise she follows on foot
+// beside her, and if Christelle got far ahead (on a bike), she catches up out of sight and walks in next to her.
+let gFollowT = 0;
+function updateGaelleFollow(dt) {
+  if (!passenger || mode !== 'play' || !gaelle.state || gaelle.state === 'hidden') return;
+  const gs = { ...gaelle.position, mode: gaelle.state, car: gaelle.car }, seated = gs.mode === 'seated';
+  if (activeCar && !isBike(activeCar)) {
+    if (!seated || gs.car !== activeCar.mesh) { const gp = seated ? null : { x: gs.x, z: gs.z }; if (!gp || Math.hypot(gp.x - player.x, gp.z - player.z) < 30) gaelle.seatIn(activeCar); }
+    return;
+  }
+  if (seated) { gaelle.exitCar(); gFollowT = 0.6; return; }       // Christelle got out (or onto a bike): Gaelle steps out too
+  if ((gFollowT -= dt) > 0) return; gFollowT = 0.25;
+  const h = activeCar ? activeCar.state.heading : player.heading, px = activeCar ? activeCar.state.x : player.x, pz = activeCar ? activeCar.state.z : player.z;
+  const rx = Math.sin(h), rz = Math.cos(h), fx = Math.cos(h), fz = -Math.sin(h);
+  let tx = px + rx * 1.3 - fx * 0.6, tz = pz + rz * 1.3 - fz * 0.6;   // just beside and a step behind her
+  if (blocked(tx, tz, 0.35)) { tx = px - rx * 1.3 - fx * 0.6; tz = pz - rz * 1.3 - fz * 0.6; }
+  const d = Math.hypot(tx - gs.x, tz - gs.z), moving = activeCar ? Math.hypot(activeCar.state.vx, activeCar.state.vz) > 1 : player.speed > 0.5;
+  if (d > 45 && !moving) {   // far behind and Christelle has stopped: reappear behind her and walk up
+    const bx = px - fx * 9 + rx * 1.5, bz = pz - fz * 9 + rz * 1.5;
+    if (!blocked(bx, bz, 0.4)) { gaelle.standAt(bx, bz, h); gaelle.walkTo(tx, tz, () => gaelle.lookAt(px, pz), 2.2); }
+    return;
+  }
+  if (d > 1.0) gaelle.walkTo(tx, tz, () => gaelle.lookAt(px, pz), d > 6 ? 2.6 : Math.max(1.3, Math.min(2.6, (activeCar ? 2.6 : player.speed) * 1.05)));
+}
 const fireworks = new Fireworks(scene, () => audio.pop());
 const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3();
 
@@ -480,7 +505,6 @@ function interact() {
   if (!car && life && !inputLocked) { const j = life.tryCarjack(player); if (j) { cars.push(j); car = j; window.__boostEnv?.(j.mesh); } }
   if (car) {
     activeCar = car; rig.root.visible = false; audio.door();
-    if (passenger) gaelle.seatIn(car);
     camYaw = lerpAngle(camYaw, car.state.heading, 0.6);
     toast(S.cars[car.name] || car.name);
     if (!USE_MISSIONS && missionStage === 0 && !interact.noted) { interact.noted = true; message('“' + S.opening.seatNote + '”', S.opening.seatNoteTitle); }
@@ -498,7 +522,7 @@ function reachMarker() {
 
 // ---------------- input ----------------
 // cheat codes, typed during play: SKIP = finish this mission, MISSION1..MISSION8 = jump to a mission, BIRTHDAY = rooftop finale
-let cheatBuf = '';
+let cheatBuf = '', runToggle = false;
 function cheat(e) {
   if (e.repeat || !e.key || e.key.length !== 1) return;
   cheatBuf = (cheatBuf + e.key.toLowerCase()).slice(-12);
@@ -515,6 +539,7 @@ function cheat(e) {
 addEventListener('keydown', e => {
   keys[e.code] = true;
   cheat(e);
+  if (e.code === 'KeyR' && !e.repeat && mode === 'play' && !activeCar) { runToggle = !runToggle; toast(runToggle ? 'RUNNING · press R to walk' : 'WALKING'); }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyE' && !e.repeat && !inputLocked) interact();
   if (e.code === 'Enter' && mode === 'play' && engine) engine.skip();
@@ -813,6 +838,7 @@ function update(dt) {
   const boatDriving = boats.update(dt);
   update.crashCd = (update.crashCd || 0) - dt; crashShake *= Math.exp(-6 * dt);
   const heliControl = heli.update(dt);
+  updateGaelleFollow(dt);
   gaelle.update(dt);
   if (life) { life.setDensity(mode === 'play' ? (engine && /race|tail|chase/.test(engine.state.stepType || '') ? 0.2 : perf.level >= 2 ? 0.6 : 1) : mode === 'intro' ? 0.5 : 0); life.update(dt, elapsed); }
   skyline.update(dt, elapsed); ground.update(elapsed); beirut?.update(dt, elapsed);
@@ -894,7 +920,7 @@ function update(dt) {
       const cfx = Math.cos(camYaw), cfz = -Math.sin(camYaw), clx = -Math.sin(camYaw), clz = -Math.cos(camYaw);
       let mx = cfx * fwd + clx * steer, mz = cfz * fwd + clz * steer;
       const mlen = Math.hypot(mx, mz);
-      const sprint = (keys.ShiftLeft || keys.ShiftRight) && !aimingNow;
+      const sprint = (keys.ShiftLeft || keys.ShiftRight || runToggle) && !aimingNow;
       const target = mlen > 0.01 ? (aimingNow ? 2.2 : sprint ? 7.5 : 3.6) : 0;
       if (mlen > 0.01) { mx /= mlen; mz /= mlen; }
       if (aimingNow) player.heading = lerpAngle(player.heading, camYaw, 1 - Math.exp(-18 * dt));
@@ -1025,8 +1051,8 @@ if (USE_MISSIONS) {
     },
     setPassenger(name) {
       passenger = name || null;
-      if (passenger && activeCar) gaelle.ready.then(() => { if (activeCar) gaelle.seatIn(activeCar); });
-      else if (!passenger) gaelle.ready.then(() => gaelle.exitCar());
+      if (passenger && activeCar && !isBike(activeCar)) gaelle.ready.then(() => { if (activeCar && !isBike(activeCar)) gaelle.seatIn(activeCar); });
+      else if (!passenger) gaelle.ready.then(() => { if (gaelle.state === 'seated') gaelle.exitCar(); });
     },
     play(name) { if (name === 'chime' || name === 'pass' || name === 'checkpoint') audio.chime(); else if (name === 'door') audio.door(); else if (name === 'thud') { audio.thud?.(0.8); crashShake = Math.max(crashShake, 0.5); } },
     toast, message, startFinale,
@@ -1097,6 +1123,6 @@ if (TEST) Object.assign(window.__ag, {
   camera: () => ({ p: camera.position.toArray(), fov: camera.fov }),
   life: () => life,
   rival: () => { const r = engine?.state?.rival; return r ? { x: r.state.x, z: r.state.z, heading: r.state.heading, v: Math.hypot(r.state.vx || 0, r.state.vz || 0) } : null; },
-  gaelle: () => ({ mode: gaelle.state?.mode, visible: gaelle.root.visible, passenger }),
+  gaelle: () => ({ mode: gaelle.state, visible: gaelle.root.visible, passenger, x: +gaelle.position.x.toFixed(1), z: +gaelle.position.z.toFixed(1) }),
   setHero(px, py, pz, lx, ly, lz) { HERO.pos.set(px, py, pz); HERO.look.set(lx, ly, lz); introT = 99; },
 });

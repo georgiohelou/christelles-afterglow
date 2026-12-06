@@ -944,6 +944,7 @@ export function createLife(opts) {
     for (const c of lifeCars) {
       if (Math.abs(c.state.x - st.x) > 7 || Math.abs(c.state.z - st.z) > 7) continue;
       if (c.phys && c.shoveT > 0) continue;
+      if (c.tpl?.cls === 'scooter') continue;   // bikes are handled by collidePlayerCar (they get knocked away, never block)
       for (const [ax2, az2] of mine) for (const [bx, bz] of pts(c.state)) if (Math.hypot(ax2 - bx, az2 - bz) < minDist) return c;
     }
     return null;
@@ -1211,11 +1212,12 @@ export function createLife(opts) {
       }
       if (minO < 0) continue;
       const cvx = c.kind === 'traffic' ? c.state.vx : (c.phys ? c.phys.vx : 0), cvz = c.kind === 'traffic' ? c.state.vz : (c.phys ? c.phys.vz : 0);
-      const vc = (vpx - cvx) * nx + (vpz - cvz) * nz;
+      let vc = (vpx - cvx) * nx + (vpz - cvz) * nz;
+      if (c.tpl.cls === 'scooter' && vp > 1) vc = Math.max(vc, 2.5);   // bikes always get knocked over, even at a crawl
       if (vc < 0.4) { res = res || { hitCar: true, impact: 0, target: c, dvx: 0, dvz: 0 }; continue; }
       const mP = 1500, mO = massOf(c.tpl), e = 0.2;
       const J = (1 + e) * vc / (1 / mP + 1 / mO);
-      if (vc < 2.2 && c.kind === 'traffic') { // gentle bump: the other driver brakes and leans on the horn
+      if (vc < 2.2 && c.kind === 'traffic' && c.tpl.cls !== 'scooter') { // gentle bump: the other driver brakes and leans on the horn
         c.v = 0; onEvent('honk', { x: c.state.x, z: c.state.z });
         res = { hitCar: true, impact: vc, target: c, dvx: -nx * vc * 0.6, dvz: -nz * vc * 0.6 };
         continue;
