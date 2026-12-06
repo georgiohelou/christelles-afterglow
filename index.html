@@ -11,6 +11,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <script>
+    // Loading diagnostics: show the current step, and any error, on the loading screen.
+    (() => {
+      const T0 = performance.now(); let stage = 'starting';
+      const $ = id => document.getElementById(id);
+      const paint = () => { const el = $('loading-stage'); if (el) el.textContent = stage + ' · ' + Math.round((performance.now() - T0) / 1000) + ' s'; };
+      window.__stage = s => { stage = s; paint(); };
+      const timer = setInterval(() => { if ($('loading')?.classList.contains('done')) return clearInterval(timer); paint();
+        if (performance.now() - T0 > 60000 && $('loading-err') && !$('loading-err').textContent) $('loading-err').textContent = 'Still working on "' + stage + '". If this never finishes, press F12 → Console and send the red lines.'; }, 1000);
+      const show = msg => { const el = $('loading-err'); if (el && !$('loading')?.classList.contains('done')) el.textContent = 'Error: ' + String(msg).slice(0, 300); };
+      addEventListener('error', e => show((e.message || e.error || 'unknown') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+      addEventListener('unhandledrejection', e => show(e.reason && (e.reason.stack || e.reason.message) || e.reason));
+      try { const c = document.createElement('canvas'); if (!c.getContext('webgl2')) addEventListener('DOMContentLoaded', () => show('WebGL 2 is not available in this browser. Try Chrome or Edge with hardware acceleration on (Settings → System).')); } catch (e) {}
+    })();
+  </script>
   <script type="importmap">
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -20,7 +35,7 @@
 </head>
 <body>
   <div id="game"></div>
-  <div id="loading"><div class="loading-inner"><div class="loading-title">04 BAY</div><div class="loading-track"><i id="loading-bar"></i></div><div class="loading-sub">Loading the night…</div></div></div>
+  <div id="loading"><div class="loading-inner"><div class="loading-title">04 BAY</div><div class="loading-track"><i id="loading-bar"></i></div><div class="loading-sub">Loading the night…</div><div id="loading-stage" class="loading-stage"></div><div id="loading-err" class="loading-err"></div></div></div>
   <div class="vignette"></div>
   <div class="letterbox top"></div><div class="letterbox bottom"></div>
   <header class="topbar hud">

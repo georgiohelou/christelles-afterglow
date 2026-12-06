@@ -143,10 +143,13 @@ hemi.groundColor.set(0x4a2840);
 const fill = new THREE.DirectionalLight(0xffd2e4, Number(params.get('fill') ?? 0.9)); scene.add(fill, fill.target);   // more sky fill so objects in sunset shadow keep their colour
 
 const USE_BEIRUT = !params.has('classiccity');
+window.__stage?.('building the bay');
 const world = buildWorld(scene, { beirut: USE_BEIRUT });
 const beirut = USE_BEIRUT ? buildBeirut(scene, { solids: world.solids, roadsX: LAYOUT.roadsX, roadsZ: LAYOUT.roadsZ, hotel: world.hotel, park: world.park, mountains: false }) : null;
+window.__stage?.('decorating the rooftop');
 const rooftop = await buildRooftop2(scene, world.hotel).catch(e => { console.warn('rooftop2 failed, using classic', e); return buildRooftop(scene, world.hotel); });
 { const pl = []; scene.traverse(o => { if (o.isLight && o.userData.persistLight) pl.push(o); }); for (const l of pl) scene.attach(l); }   // fixed light count
+window.__stage?.('planting the marina');
 await buildMarina(scene, world);
 const ground = createGroundMaterials(THREE, renderer, { wetness: 0.95, puddles: 0.72 });
 { const gs = applyToWorld(scene, ground, { reflector: world.water }); console.info('[ground]', JSON.stringify(gs || {})); }
@@ -198,6 +201,7 @@ wet.visible = false;   // ground.js now does softer, roughness-blurred puddle re
 
 // ---------------- avatar ----------------
 let rig = makeAvatar();
+window.__stage?.('dressing Christelle');
 try { rig = await loadChristelle(); } catch (e) { console.warn('realistic avatar failed, using stylized fallback', e); }
 scene.add(rig.root);
 if (window.__boostEnv) window.__boostEnv(rig.root);
@@ -231,6 +235,7 @@ const CAR_DEFS = [
   { name: 'NOCTURNE S', kind: 'sport', model: 'nocturne', color: 0x1b1f3a, x: 4.4, z: 14, heading: Math.PI / 2, opts: {}, cfg: { enginePower: 18, maxSpeed: 55 } },
   { name: 'PEARL GT', kind: 'tourer', model: 'byblos_limousine', color: 0xf1ece4, x: 12, z: 104.4, heading: 0, opts: { goldRims: true }, cfg: { enginePower: 12, maxSpeed: 42, turnRate: 2.45 } },
 ];
+window.__stage?.('polishing the cars');
 const carMeshes = await Promise.all(CAR_DEFS.map(d => makeRealCar(d.model, d.color).catch(e => { console.warn('car model failed', e); return makeCarModel(d.kind, d.color, d.opts); })));
 const cars = CAR_DEFS.map((d, i) => {
   const mesh = carMeshes[i];
@@ -288,6 +293,7 @@ let elapsed = 0, introT = 0, startT = -1, finaleT = -1;
 let mouseYaw = 0, mousePitch = 0, mouseIdle = 9;
 let camYaw = player.heading;
 const keys = Object.create(null);
+window.__stage?.('mooring the boats');
 const boats = createBoats({ THREE, scene, camera, world, keys, toast: t => toast(t),
   getPlayer: () => player, getRig: () => rig,
   canStand: (x, z) => !blocked(x, z, 0.4) && !offMap(x, z),
@@ -1063,13 +1069,14 @@ async function warmup() {
   const frame = () => new Promise(r => requestAnimationFrame(r));
   try {
     // compile shaders asynchronously (KHR_parallel_shader_compile) instead of inside the first frame
-    if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(res => setTimeout(res, 10000))]);
+    window.__stage?.('preparing shaders'); if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(res => setTimeout(res, 10000))]);
     const texs = new Set();
     scene.traverse(o => { if (!o.visible) return; const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture) texs.add(t); } });
-    let n = 0; for (const t of texs) { renderer.initTexture(t); if (++n % 6 === 0) await frame(); }
+    window.__stage?.('uploading textures'); let n = 0; for (const t of texs) { renderer.initTexture(t); if (++n % 6 === 0) await frame(); }
   } catch (e) { console.warn('[warmup]', e); }
   console.info('[warmup] done in', Math.round(performance.now() - W0), 'ms, programs', renderer.info.programs?.length);
 }
+window.__stage?.('warming up the graphics');
 await warmup();
 document.getElementById('loading')?.classList.add('done');
 document.body.classList.add('intro-mode');
