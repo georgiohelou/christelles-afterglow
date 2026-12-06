@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#190d2b" />
+  <title>Afterglow — A birthday drive for Christelle</title>
+  <meta name="description" content="One night in Solara Bay. A little drive, a few clues, and a rooftop surprise." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23190d2b' stroke='%23ffdf9a' stroke-width='3'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Georgia' font-size='32' fill='%23ffdf9a'%3EC%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="game"></div>
+  <div class="vignette"></div>
+  <div class="letterbox top"></div><div class="letterbox bottom"></div>
+  <header class="topbar hud">
+    <div class="brand"><span class="brand-mark">C</span><span>AFTERGLOW</span></div>
+    <div class="district"><span class="live-dot"></span> SOLARA BAY <i>•</i> 9:42 PM</div>
+    <button id="sound" class="sound-button" aria-label="Toggle sound">SOUND ON</button>
+  </header>
+  <section id="mission" class="mission-panel hud">
+    <div class="mission-kicker">TONIGHT'S PLAN</div>
+    <h1 id="mission-title">A little mystery</h1>
+    <p id="mission-copy">Find the golden signal by the water.</p>
+    <div class="mission-progress"><span id="mission-progress"></span></div>
+    <div id="mission-count" class="mission-count">SIGNAL 1 OF 3</div>
+  </section>
+  <section id="car-info" class="car-info hud">
+    <div id="car-name" class="car-name">MARINA GT</div>
+    <div class="speed-row"><strong id="speed">000</strong><span>KM/H</span></div>
+    <div class="speed-bar"><i id="speed-fill"></i></div>
+  </section>
+  <div id="waypoint" class="waypoint hud"><i></i><div><span>SIGNAL</span><b>0 m</b></div></div>
+  <div id="interaction" class="interaction hud"><kbd>E</kbd><span id="interaction-label">GET IN</span></div>
+  <div id="toast" class="toast"></div>
+  <div id="message" class="message hud"><div id="message-title" class="message-title">INCOMING MESSAGE</div><div id="message-body"></div></div>
+  <canvas id="minimap" class="hud" width="240" height="240"></canvas>
+  <div class="control-legend hud">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
+    <span><kbd>E</kbd> ENTER / EXIT CAR</span>
+    <span><kbd>SHIFT</kbd> RUN / DRIFT</span>
+    <span><kbd>SPACE</kbd> HANDBRAKE</span>
+    <span><kbd>C</kbd> CAMERA</span>
+    <span>CLICK + MOUSE · LOOK</span>
+  </div>
+  <div id="fade" class="fade"></div>
+  <div id="caption" class="caption"></div>
+  <div id="intro" class="intro">
+    <div class="intro-wash"></div>
+    <div class="intro-content">
+      <div class="intro-eyebrow"><span class="live-dot"></span> ONE NIGHT IN SOLARA BAY</div>
+      <h2>AFTER<br /><em>GLOW</em></h2>
+      <p class="intro-sub">A little drive. A few clues.<br />A night that belongs to you.</p>
+      <button id="start" class="start-button"><span>START THE NIGHT</span><b>↗</b></button>
+      <div class="intro-foot">MADE FOR CHRISTELLE <span>✦</span> DECEMBER 7</div>
+    </div>
+    <div class="intro-hint">WASD TO MOVE <i>•</i> E TO ENTER A CAR <i>•</i> BEST WITH SOUND</div>
+    <div class="credits">Arcade driving model adapted from <a href="https://github.com/depixeled-chris/gta7" target="_blank" rel="noopener">depixeled-chris/gta7</a> (MIT). World, characters and story original. Three.js (MIT) · DM Sans &amp; Playfair Display (OFL).</div>
+  </div>
+  <div id="finale" class="finale">
+    <div class="finale-card">
+      <div class="finale-sparkle">✦</div>
+      <div class="finale-kicker">THE CITY WAS KEEPING A SECRET</div>
+      <h2>Happy birthday, <em>Christelle.</em></h2>
+      <p>Every light in the bay is here for you.</p>
+      <div class="finale-actions">
+        <button id="cruise" class="start-button ghost"><span>KEEP CRUISING</span><b>→</b></button>
+        <button id="replay" class="start-button"><span>DRIVE IT AGAIN</span><b>↺</b></button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
