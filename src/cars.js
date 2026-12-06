@@ -1,5 +1,6 @@
 // Original stylized car models built from extruded side profiles.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1a1426, roughness: 0.05, metalness: 0.6, clearcoat: 1, envMapIntensity: 1.6 });
 const tireMat = new THREE.MeshStandardMaterial({ color: 0x111014, roughness: 0.85 });
@@ -32,11 +33,14 @@ function profileShape(pts, axle, r) {
   return s;
 }
 function extrude(shape, width, bevel, mat, taper = null) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 16 });
+  const g = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 6, curveSegments: 20 });
   g.translate(0, 0, -(width - bevel * 2) / 2);
   g.rotateY(-Math.PI / 2);   // profile x (front) -> +z
-  if (taper) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - Math.max(0, y - taper[0]) * taper[1])); } g.computeVertexNormals(); }
-  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
+  if (taper) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - Math.max(0, y - taper[0]) * taper[1])); } }
+  // weld + smooth so the clearcoat flows over rounded edges instead of faceting
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  const sm = mergeVertices(g, 1e-4); sm.computeVertexNormals();
+  const m = new THREE.Mesh(sm, mat); m.castShadow = true; m.receiveShadow = true; return m;
 }
 
 function wheel(r, gold) {
@@ -57,7 +61,7 @@ export function makeCarModel(kind, color, opts = {}) {
   const S = SPECS[kind];
   const g = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4 });
-  const body = extrude(profileShape(S.body, S.axle, S.r), S.W, 0.1, paint, [0.45, 0.32]); g.add(body);
+  const body = extrude(profileShape(S.body, S.axle, S.r), S.W, 0.16, paint, [0.45, 0.32]); g.add(body);
   if (S.cabin) {
     const cs = new THREE.Shape(); S.cabin.forEach(([x, y], i) => i ? cs.lineTo(x, y) : cs.moveTo(x, y)); cs.closePath();
     const cabin = extrude(cs, S.W * 0.86, 0.08, glassMat, [S.belt, 0.55]); g.add(cabin);
