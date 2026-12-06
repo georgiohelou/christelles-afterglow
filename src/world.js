@@ -452,11 +452,6 @@ export function buildWorld(scene) {
   yachts.push(createYacht(scene, 40, -120, 1.8));
   world.yachts = yachts;
 
-  // ---------- Bridge silhouette across the bay ----------
-  const bridgeMat = mat(0x22162c, 0.6, 0.4);
-  const span = new THREE.Mesh(new THREE.BoxGeometry(420, 1.6, 5), bridgeMat); span.position.set(260, 14, -150); span.rotation.y = 0.35; scene.add(span);
-  const bLights = new THREE.Mesh(new THREE.BoxGeometry(420, 0.3, 5.2), new THREE.MeshBasicMaterial({ color: 0xffd0a0, toneMapped: false })); bLights.position.copy(span.position); bLights.position.y = 15; bLights.rotation.y = 0.35; scene.add(bLights);
-
   world.water = water;
   world.beacons = beacons;
   return world;

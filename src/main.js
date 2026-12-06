@@ -372,14 +372,14 @@ function updateFinale(dt) {
 
   rooftop.update(dt, elapsed, { lights: clamp01((ft - 0.6) / 3.5), sign: clamp01((ft - 6.2) / 3.2) });
   // fireworks schedule
-  if (ft > 3.2) {
+  if (ft > 1.6) {
     finaleStage < 2 && (finaleStage = 2, audio.birthday());
     updateFinale.acc = (updateFinale.acc || 0) + dt;
-    const rate = ft < 9 ? 0.75 : 1.05;
+    const rate = ft < 9 ? 0.55 : 0.95;
     if (updateFinale.acc > rate) {
       updateFinale.acc = 0;
-      const overBay = Math.random() < 0.6;
-      const to = overBay ? new THREE.Vector3(o.x - 50 + Math.random() * 80, 56 + Math.random() * 22, -70 - Math.random() * 45)
+      const overBay = ft < 5.6 ? true : Math.random() < 0.5;
+      const to = overBay ? new THREE.Vector3(o.x - 45 + Math.random() * 60, 54 + Math.random() * 16, -55 - Math.random() * 35)
                          : new THREE.Vector3(o.x - 30 + Math.random() * 60, 70 + Math.random() * 25, o.z + 40 + Math.random() * 40);
       fireworks.launch(new THREE.Vector3(to.x + (Math.random() - 0.5) * 10, overBay ? 0 : 20, to.z), to);
     }

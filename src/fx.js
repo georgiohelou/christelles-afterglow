@@ -161,18 +161,18 @@ export class Fireworks {
       v[i * 3] = r * Math.cos(th) * sp; v[i * 3 + 1] = u * sp; v[i * 3 + 2] = r * Math.sin(th) * sp;
       p[i * 3] = pos.x; p[i * 3 + 1] = pos.y; p[i * 3 + 2] = pos.z;
       const cc = i % 5 === 0 ? col2 : col;
-      c[i * 3] = cc[0] * 1.25; c[i * 3 + 1] = cc[1] * 1.25; c[i * 3 + 2] = cc[2] * 1.25;
+      c[i * 3] = cc[0] * 0.8; c[i * 3 + 1] = cc[1] * 0.8; c[i * 3 + 2] = cc[2] * 0.8;
     }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    const m = new THREE.PointsMaterial({ size: 3.2, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+    const m = new THREE.PointsMaterial({ size: 2.7, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
     const pts = new THREE.Points(geo, m); pts.frustumCulled = false; this.scene.add(pts);
     const fl = this.flashes[this.fi++ % this.flashes.length]; fl.l.color.setRGB(col[0], col[1], col[2]); fl.l.position.copy(pos); fl.t = 0;
     this.items.push({ pts, v, t: 0, life: 2.6 + Math.random() * 0.6 });
     this.onBurst && this.onBurst(pos);
   }
   update(dt) {
-    for (const f of this.flashes) { f.t += dt; f.l.intensity = Math.max(0, 900 * (1 - f.t * 2.2)); }
+    for (const f of this.flashes) { f.t += dt; f.l.intensity = Math.max(0, 300 * (1 - f.t * 2.2)); }
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const r = this.rockets[i]; r.t += dt / r.dur;
       const e = 1 - Math.pow(1 - Math.min(1, r.t), 2);
@@ -190,7 +190,7 @@ export class Fireworks {
       it.pts.geometry.attributes.position.needsUpdate = true;
       const f = it.t / it.life;
       it.pts.material.opacity = Math.max(0, 1 - f * f) * (0.85 + Math.random() * 0.15);
-      it.pts.material.size = 3.2 * (1 - f * 0.4);
+      it.pts.material.size = 2.7 * (1 - f * 0.4);
       if (it.t > it.life) { this.scene.remove(it.pts); it.pts.geometry.dispose(); it.pts.material.dispose(); this.items.splice(i, 1); }
     }
   }
