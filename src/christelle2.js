@@ -799,6 +799,9 @@ export async function loadChristelle2() {
   if (Q.get('dbganim')) console.log('DBG natural speeds', loco.map(l => l.nat.toFixed(2) + '@' + l.clip.duration.toFixed(2)).join(' '));
   loco.forEach(l => { l.action = mixer.clipAction(l.clip); l.action.play(); l.action.setEffectiveWeight(0); l.action.timeScale = 0; });
   const aIdle = mixer.clipAction(inPlace(idle.animations[0])); aIdle.play();
+  // seated pose (riding a motorcycle): the Rocketbox chair-sit clip, loaded in the background
+  let aSit = null, seated = false;
+  L.loadAsync('./assets/life/anim/f_sit_chair_idle_relaxed_01.glb').then(g => { const cl = g.animations[0]; cl.tracks = cl.tracks.filter(t => !t.name.startsWith('MotionExtractionHelper')); aSit = mixer.clipAction(inPlace(cl)); aSit.play(); aSit.setEffectiveWeight(0); }).catch(() => {});
   let phase = 0; const wts = [1, 0, 0, 0];   // idle, walk, jog, run
   // ---- secondary motion: springs on the hair and the belt tail, driven by the upper body's acceleration ----
   const spine2 = bone('Bip01_Spine2'), pelvisB = bone('Bip01_Pelvis');
@@ -808,8 +811,12 @@ export async function loadChristelle2() {
   const qx = new THREE.Quaternion(), qz = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
   const rig = {
     real: true, root, head, hair,
+    setSeated(v) { seated = !!v && !!aSit; },
+    get canSit() { return !!aSit; },
     update(dt, speed) {
       dt = Math.min(dt, 0.05);
+      if (aSit) { const sw = aSit.getEffectiveWeight(), t = seated ? 1 : 0; aSit.setEffectiveWeight(sw + (t - sw) * (1 - Math.exp(-12 * dt))); }
+      if (seated) speed = 0;
       const s = Math.max(0, speed);
       // target blend weights along the speed axis
       const tgt = [0, 0, 0, 0];
@@ -820,12 +827,13 @@ export async function loadChristelle2() {
       else tgt[3] = 1;
       const kk = 1 - Math.exp(-8 * dt);
       for (let i = 0; i < 4; i++) wts[i] += (tgt[i] - wts[i]) * kk;
-      aIdle.setEffectiveWeight(wts[0]);
+      aIdle.setEffectiveWeight(wts[0] * (aSit ? 1 - aSit.getEffectiveWeight() : 1));
       // shared gait phase: cycles/sec = speed / (natural speed · duration) for the blended gait
       let lw = 0, rate = 0;
       loco.forEach((l, i) => { lw += wts[i + 1]; rate += wts[i + 1] * (Math.max(s, 0.6) / l.nat) / l.clip.duration; });
       if (lw > 1e-3) phase = (phase + dt * rate / lw) % 1;
-      loco.forEach((l, i) => { l.action.setEffectiveWeight(wts[i + 1]); l.action.time = phase * l.clip.duration; });
+      const notSit = aSit ? 1 - aSit.getEffectiveWeight() : 1;
+      loco.forEach((l, i) => { l.action.setEffectiveWeight(wts[i + 1] * notSit); l.action.time = phase * l.clip.duration; });
       mixer.update(dt);
       // springs
       model.updateMatrixWorld(true);

@@ -206,7 +206,7 @@ try { rig = await loadChristelle(); } catch (e) { console.warn('realistic avatar
 scene.add(rig.root);
 if (window.__boostEnv) window.__boostEnv(rig.root);
 function animateAvatar(r, dt, speed, pose) { if (r.real) r.update(dt, pose === 'walk' ? Math.max(speed, 1.2) : speed); else animateToy(r, dt, speed, pose); }
-const player = { x: -63.5, z: -45.9, y: 0, heading: 0, speed: 0 };
+const player = { x: -63.5, z: -45.9, y: 0, heading: 0, speed: 0, jy: 0, jv: 0 };
 const combat = createCombat({
   scene, camera, THREE,
   getPlayer: () => player,
@@ -447,7 +447,7 @@ const audio = (() => {
     o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
   }
   return {
-    init,
+    init, ctx: () => ctx,
     toggle() { on = !on; if (master) master.gain.setTargetAtTime(on ? 0.5 : 0, ctx.currentTime, 0.1); return on; },
     engine(rpm, load, active) {
       if (!ctx || !engOsc) return; const t = ctx.currentTime;
@@ -504,7 +504,7 @@ function interact() {
   let car = nearestCar();
   if (!car && life && !inputLocked) { const j = life.tryCarjack(player); if (j) { cars.push(j); car = j; window.__boostEnv?.(j.mesh); } }
   if (car) {
-    activeCar = car; rig.root.visible = false; audio.door();
+    activeCar = car; rig.root.visible = isBike(car) && !!rig.canSit; audio.door();
     camYaw = lerpAngle(camYaw, car.state.heading, 0.6);
     toast(S.cars[car.name] || car.name);
     if (!USE_MISSIONS && missionStage === 0 && !interact.noted) { interact.noted = true; message('“' + S.opening.seatNote + '”', S.opening.seatNoteTitle); }
@@ -908,6 +908,13 @@ function update(dt) {
         else { next = { ...prev, heading: carBlocked(prev.x, prev.z, next.heading, activeCar) ? prev.heading : next.heading, vx: -prev.vx * 0.25, vz: -prev.vz * 0.25, yawRate: 0 }; }
       }
       activeCar.state = next;
+      if (isBike(activeCar) && rig.canSit) {   // ride visibly on motorcycles (cars hide her inside)
+        const h = next.heading, fx = Math.cos(h), fz = -Math.sin(h), lean = THREE.MathUtils.clamp(-(next.yawRate || 0) * 0.12, -0.3, 0.3);
+        rig.root.visible = true; rig.setSeated(true);
+        rig.root.position.set(next.x - fx * (window.__bikeSeat?.b ?? 0.2), window.__bikeSeat?.y ?? 0.26, next.z - fz * (window.__bikeSeat?.b ?? 0.2));
+        rig.root.rotation.set(0, h + Math.PI / 2, 0); rig.root.rotateZ(lean);
+        animateAvatar(rig, dt, 0, 'auto');
+      }
       player.x = next.x; player.z = next.z;
       const kmh = Math.hypot(next.vx, next.vz) * 3.6;
       $('speed').textContent = String(Math.round(kmh)).padStart(3, '0');
@@ -930,7 +937,12 @@ function update(dt) {
       const nx = player.x + mx * v * dt, nz = player.z + mz * v * dt;
       const ok = (x, z) => !blocked(x, z, 0.4) && !offMap(x, z) && !(life && life.pedBlocked && life.pedBlocked(x, z, 0.35)) && !cars.some(c => carPoints(c.state).some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 1.35));
       if (ok(nx, nz)) { player.x = nx; player.z = nz; } else if (ok(nx, player.z)) player.x = nx; else if (ok(player.x, nz)) player.z = nz;
-      rig.root.position.set(player.x, 0, player.z);
+      // jump (Space on foot)
+      if (keys.Space && !inputLocked && player.jy === 0 && !(update.jumpHeld)) { player.jv = 4.8; update.jumpHeld = true; }
+      if (!keys.Space) update.jumpHeld = false;
+      if (player.jv || player.jy > 0) { player.jv -= 13 * dt; player.jy = Math.max(0, (player.jy || 0) + player.jv * dt); if (player.jy === 0) player.jv = 0; }
+      if (rig.setSeated) rig.setSeated(false);
+      rig.root.position.set(player.x, player.jy || 0, player.z);
       rig.root.rotation.y = player.heading + Math.PI / 2;
       animateAvatar(rig, dt, player.speed * (target ? 1 : 0), 'auto');
       const near = nearestCar();
@@ -1080,9 +1092,21 @@ function adaptQuality(dt) {
   renderer.setPixelRatio(DPR); fx.setSize(innerWidth, innerHeight);
   console.info('[afterglow] quality step', perf.level, 'fps', fps.toFixed(0), 'dpr', DPR.toFixed(2));
 }
+let paused = false;
+function setPaused(v) {
+  if (v && mode !== 'play') return;
+  paused = v; document.body.classList.toggle('paused', paused);
+  $('pause')?.classList.toggle('show', paused);
+  if (paused) { for (const k in keys) keys[k] = false; combatInput.aim = combatInput.fire = false; audio.engine(0, 0, false); if (document.pointerLockElement) document.exitPointerLock(); }
+  try { const ac = audio.ctx?.(); if (ac) paused ? ac.suspend() : ac.resume(); } catch (e) {}
+}
+addEventListener('keydown', e => { if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) setPaused(!paused); });
+addEventListener('blur', () => { if (mode === 'play') setPaused(true); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play' && !paused && !inputLocked) setPaused(true); });   // Esc while the mouse is captured
 function animate() {
   requestAnimationFrame(animate);
   const real = Math.min(clock.getDelta(), 0.1);
+  if (paused) { fx.render(0); return; }
   update(real);
   adaptQuality(real);
   fx.render(real);

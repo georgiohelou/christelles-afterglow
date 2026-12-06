@@ -1130,6 +1130,16 @@ export function createLife(opts) {
     best.origin = origin.clone(); best.dir = d;
     return best;
   }
+  // targets for combat's melee/shot assist: standing pedestrians within 35 m of Christelle
+  function aimTargets() {
+    const pl = getPlayer?.(); const out = [];
+    for (const p of [...pool, ...fleeing, ...extras]) {
+      if (!p.active || p.role === 'down') continue;
+      if (pl && Math.hypot(p.x - pl.x, p.z - pl.z) > 35) continue;
+      out.push({ x: p.x, z: p.z, y: 1.2, ref: p });
+    }
+    return out;
+  }
   function meleeTest(origin, forward, range = 1.6, halfAngle = 0.7) {
     const fl = Math.hypot(forward.x, forward.z) || 1, fx = forward.x / fl, fz = forward.z / fl, out = [];
     for (const p of [...pool, ...fleeing, ...extras]) {
@@ -1249,7 +1259,7 @@ export function createLife(opts) {
   }
 
   return {
-    ready, update, setDensity, tryCarjack, hitsTraffic, pedBlocked, hitTest, meleeTest, onShot, collidePlayerCar,
+    ready, update, setDensity, tryCarjack, hitsTraffic, pedBlocked, hitTest, meleeTest, aimTargets, onShot, collidePlayerCar,
     get heat() { return heat; },
     cars: lifeCars, peds: pool, traffic, parked, stats,
     get credits() { return ['Character models and animations from the Microsoft Rocketbox Avatar Library, MIT License, (c) 2020 Microsoft', ...T.credits]; },

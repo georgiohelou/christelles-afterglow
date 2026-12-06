@@ -670,41 +670,53 @@ export function createCombat(ctx) {
   // taps released before the next frame. Ctrl is deliberately NOT a fire key (Ctrl+W closes tabs on Windows/Linux).
   const onDown = e => { if (e.button === 0 && e.target && e.target.tagName === 'CANVAS' && state.enabled) tapT = 0.3; };
   addEventListener('mousedown', onDown, true);
-  let qT = 0;   // Q = strike (melee), same as a click without aiming
-  addEventListener('keydown', e => { if (e.code === 'KeyQ' && !e.repeat && state.enabled) qT = 0.3; if (e.code === 'KeyF' && state.enabled) { if (!e.repeat) tapT = 0.3; fHeld = true; } });
+  let qT = 0, moveReq = -1;   // Q = slap, X = punch, Z = low kick; F = quick-shoot with auto lock-on (no right click needed)
+  addEventListener('keydown', e => {
+    if (!state.enabled || e.repeat) { if (e.code === 'KeyF' && state.enabled) fHeld = true; return; }
+    if (e.code === 'KeyQ') { qT = 0.3; moveReq = 0; }
+    else if (e.code === 'KeyX') { qT = 0.3; moveReq = 1; }
+    else if (e.code === 'KeyZ') { qT = 0.3; moveReq = 2; }
+    else if (e.code === 'KeyF') { fHeld = true; fTap = 0.3; }
+  });
   addEventListener('keyup', e => { if (e.code === 'KeyF') fHeld = false; });
   addEventListener('blur', () => { fHeld = false; });
-  let fHeld = false;   // F = alternative to left click (fire while aiming, strike otherwise)
+  let fHeld = false, fTap = 0;   // F = quick-shoot
   // ---- melee combo: 0 left open-palm slap, 1 spinning backhand (gun hand), 2 high-heel front kick
   const STRIKES = [
-    { name: 'slap', dur: 0.38, hitAt: 0.42, lunge: 0.45, dmg: 0.5 },
-    { name: 'backhand', dur: 0.5, hitAt: 0.52, lunge: 0.35, dmg: 0.5 },
-    { name: 'kick', dur: 0.5, hitAt: 0.45, lunge: 0.3, dmg: 0.75 },
+    { name: 'slap', dur: 0.46, hitAt: 0.5, lunge: 0.45, dmg: 0.6, y: 1.55 },
+    { name: 'punch', dur: 0.4, hitAt: 0.45, lunge: 0.5, dmg: 0.7, y: 1.45 },
+    { name: 'kick', dur: 0.5, hitAt: 0.48, lunge: 0.35, dmg: 0.9, y: 0.95 },   // low kick (comedic, no gore)
   ];
-  const melee = { idx: -1, t: 0, active: false, hit: false, queued: false, window: 0 };
+  const melee = { idx: -1, t: 0, active: false, hit: false, queued: false, window: 0, stop: 0, dash: null };
   state.melee = melee;
-  function meleeTargetsFace(p) { // soft auto-face toward the nearest thing to hit, within 3.2 m / ±75°
-    const fx = Math.cos(p.heading), fz = -Math.sin(p.heading); let best = null, bd = 3.2;
-    const cands = state.npcs.filter(n => n.mode !== 'down' && n.mode !== 'gone').map(n => ({ x: n.root.position.x, z: n.root.position.z }));
-    const ex = ctx.extraAimTargets?.(); if (ex) for (const t of ex) cands.push(t);
-    for (const c of cands) { const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > Math.cos(75 * PI / 180)) { bd = d; best = c; } }
-    if (best) p.heading = lerpAngle(p.heading, Math.atan2(-(best.z - p.z), best.x - p.x), 0.8);
+  // strike assist: snap to face the nearest target within 4.5 m (±110°) and dash in to striking distance
+  function meleeTargetsFace(p) {
+    const fx = Math.cos(p.heading), fz = -Math.sin(p.heading); let best = null, bs = Infinity;
+    const cands = state.npcs.filter(n => n.mode !== 'down' && n.mode !== 'gone').map(n => ({ x: n.root.position.x, z: n.root.position.z, w: 0.7 }));
+    const ex = ctx.extraAimTargets?.(); if (ex) for (const t of ex) cands.push({ x: t.x, z: t.z, w: 1 });
+    for (const c of cands) { const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); if (d > 4.5 || d < 0.05) continue; const cos = (dx * fx + dz * fz) / d; if (cos < Math.cos(110 * PI / 180)) continue; const sc = d * c.w * (1.6 - cos); if (sc < bs) { bs = sc; best = c; } }
+    melee.dash = null;
+    if (best) {
+      const dx = best.x - p.x, dz = best.z - p.z, d = Math.hypot(dx, dz);
+      p.heading = Math.atan2(-dz, dx);
+      if (d > 1.05) melee.dash = { x: best.x - dx / d * 1.0, z: best.z - dz / d * 1.0, tx: best.x, tz: best.z };
+    }
   }
-  function startStrike(p) {
+  function startStrike(p, idx = -1) {
     sinceAction = 0;
-    melee.idx = melee.window > 0 ? (melee.idx + 1) % 3 : 0;
-    melee.t = 0; melee.active = true; melee.hit = false; melee.queued = false;
+    melee.idx = idx >= 0 ? idx : (melee.window > 0 ? (melee.idx + 1) % 3 : 0);
+    melee.t = 0; melee.active = true; melee.hit = false; melee.queued = false; melee.stop = 0; melee.hold = 0;
     meleeTargetsFace(p); sfx.whoosh(melee.idx);
   }
   function meleeHit(p) {
-    const S = STRIKES[melee.idx], range = 1.7, half = 50 * PI / 180;
+    const S = STRIKES[melee.idx], range = 2.0, half = 55 * PI / 180;
     const fx = Math.cos(p.heading), fz = -Math.sin(p.heading); let any = false;
     const fwd = new THREE.Vector3(fx, 0, fz);
     for (const n of state.npcs) {
       if (n.mode === 'down' || n.mode === 'gone') continue;
       const dx = n.root.position.x - p.x, dz = n.root.position.z - p.z, d = Math.hypot(dx, dz);
       if (d > range + 0.35 || d < 1e-3 || (dx * fx + dz * fz) / d < Math.cos(half)) continue;
-      const pt = new THREE.Vector3(n.root.position.x - dx / d * 0.25, S.name === 'kick' ? 1.1 : 1.45, n.root.position.z - dz / d * 0.25);
+      const pt = new THREE.Vector3(n.root.position.x - dx / d * 0.25, S.y, n.root.position.z - dz / d * 0.25);
       n.enc.triggered = true; hitNpc(n, pt, fwd.clone(), S.dmg); any = true;
     }
     if (ctx.extraMelee) {
@@ -715,19 +727,27 @@ export function createCombat(ctx) {
         try { ctx.onExtraHit?.({ ...t, point: pt, dir: fwd.clone(), melee: true, strike: S.name }); } catch (e) { console.warn('[combat] onExtraHit', e); }
       }
     }
-    if (any) { sfx.impact(melee.idx); state.shake = Math.max(state.shake, 0.4); }
+    if (any) { sfx.impact(melee.idx); state.shake = Math.max(state.shake, 0.55); melee.stop = 0.075; }   // hit-stop: a beat of freeze sells the impact
   }
-  function updateMelee(dt, p, request) {
+  function updateMelee(dt, p, request, which = -1) {
     melee.window -= dt;
-    if (request) { if (!melee.active) startStrike(p); else if (melee.t > STRIKES[melee.idx].dur * 0.5) melee.queued = true; }
+    if (request) { if (!melee.active) startStrike(p, which); else if (melee.t > STRIKES[melee.idx].dur * 0.5) { melee.queued = true; melee.nextIdx = which; } }
     if (!melee.active) return;
+    if (melee.stop > 0) { melee.stop -= dt; return; }
     const S = STRIKES[melee.idx]; melee.t += dt; const u = melee.t / S.dur;
-    if (u > 0.1 && u < 0.45) { // short forward lunge, respecting walls
+    if (melee.dash && u < S.hitAt) {   // assisted dash: close the gap before the hit lands (re-acquire a target that moved)
+      { const cands = state.npcs.filter(n => n.mode !== 'down' && n.mode !== 'gone').map(n => ({ x: n.root.position.x, z: n.root.position.z })); const ex = ctx.extraAimTargets?.(); if (ex) cands.push(...ex);
+        let nb = null, nd = 2.5; for (const c of cands) { const dd = Math.hypot(c.x - melee.dash.tx, c.z - melee.dash.tz); if (dd < nd) { nd = dd; nb = c; } }
+        if (nb) { const ddx = nb.x - p.x, ddz = nb.z - p.z, dl = Math.hypot(ddx, ddz) || 1; melee.dash.tx = nb.x; melee.dash.tz = nb.z; melee.dash.x = nb.x - ddx / dl; melee.dash.z = nb.z - ddz / dl; p.heading = Math.atan2(-ddz, ddx); } }
+      const dx = melee.dash.x - p.x, dz = melee.dash.z - p.z, d = Math.hypot(dx, dz), step = Math.min(d, 13 * dt);
+      if (d > 0.35 && u > S.hitAt * 0.85 && (melee.hold = (melee.hold || 0) + dt) < 0.35) melee.t -= dt;   // hold the wind-up until she arrives
+      if (d > 0.02) { const nx = p.x + dx / d * step, nz = p.z + dz / d * step; if (!blocked(nx, nz, 0.4)) { p.x = nx; p.z = nz; } else melee.dash = null; } else melee.dash = null;
+    } else if (u > 0.1 && u < 0.45) { // short forward lunge, respecting walls
       const step = S.lunge * dt / (S.dur * 0.35), nx = p.x + Math.cos(p.heading) * step, nz = p.z - Math.sin(p.heading) * step;
       if (!blocked(nx, nz, 0.4)) { p.x = nx; p.z = nz; }
     }
     if (!melee.hit && u >= S.hitAt) { melee.hit = true; meleeHit(p); }
-    if (u >= 1) { melee.active = false; melee.window = 0.6; if (melee.queued) startStrike(p); }
+    if (u >= 1) { melee.active = false; melee.window = 0.6; if (melee.queued) startStrike(p, melee.nextIdx ?? -1); }
   }
   // procedural strike poses, layered over the mixer (called from postAnimate)
   const smooth = (a, b, x) => ease(clamp01((x - a) / (b - a)));
@@ -736,21 +756,25 @@ export function createCombat(ctx) {
     const S = STRIKES[melee.idx], u = clamp01(melee.t / S.dur), p = ctx.getPlayer();
     const w = smooth(0, 0.15, u) * (1 - smooth(0.7, 1, u));
     const root = pRig.root; let yaw = p.heading;
-    if (S.name === 'backhand') { const sp = -2 * PI * smooth(0.05, 0.8, u); root.rotation.y += sp; yaw += sp; }
-    if (S.name === 'kick') root.rotateX(-0.28 * w);           // lean back into the kick
+    // whole-body motion: wind up, then whip through (this is what makes a strike read)
+    if (S.name === 'slap') { const tw = 0.55 * smooth(0, 0.3, u) - 1.0 * smooth(0.3, 0.55, u) + 0.45 * smooth(0.6, 1, u); root.rotation.y += tw; yaw += tw * 0.3; }
+    if (S.name === 'punch') { const tw = -0.35 * smooth(0, 0.3, u) + 0.6 * smooth(0.3, 0.5, u) - 0.25 * smooth(0.6, 1, u); root.rotation.y += tw; root.rotateX(0.12 * smooth(0.3, 0.5, u) * (1 - smooth(0.7, 1, u))); }
+    if (S.name === 'kick') root.rotateX(-0.3 * w);           // lean back into the kick
     root.updateMatrixWorld(true);
     const f = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), r = new THREE.Vector3(-f.z, 0, f.x), up = UP;
     const at = (bone, a, b, c) => { const o = bone.getWorldPosition(new THREE.Vector3()); return o.addScaledVector(r, a).addScaledVector(up, b).addScaledVector(f, c); };
     const lUA = arm.limbs.lArm?.u, rTh = arm.limbs.rLeg?.u;
-    if (S.name === 'slap' && lUA) {
-      const k = smooth(0.25, 0.5, u);   // wind up out to the left, then sweep across the front
-      arm.limb('lArm', at(lUA, -0.55 + 0.85 * k, 0.25 - 0.2 * k, 0.25 + 0.4 * k), w);
-    } else if (S.name === 'backhand') {
-      arm.limb('rArm', at(arm.ua, 0.75, 0.12, 0.1), w);
-      if (lUA) arm.limb('lArm', at(lUA, -0.3, -0.35, 0.25), w * 0.6);
+    if (S.name === 'slap') {
+      const k = smooth(0.3, 0.52, u);   // big open-hand wind-up high and wide, then a fast sweep across at face height
+      arm.limb('rArm', at(arm.ua, 0.7 - 1.25 * k, 0.32 - 0.12 * k, -0.15 + 0.75 * k), w);
+      if (lUA) arm.limb('lArm', at(lUA, -0.2, -0.3, 0.15), w * 0.6);
+    } else if (S.name === 'punch') {
+      const k = smooth(0.25, 0.45, u);   // guard up, then a straight jab with the right
+      arm.limb('rArm', at(arm.ua, 0.05 - 0.1 * k, 0.05 + 0.02 * k, 0.15 + 0.6 * k), w);
+      if (lUA) arm.limb('lArm', at(lUA, 0.12, 0.12, 0.3), w * 0.9);
     } else if (S.name === 'kick' && rTh) {
-      const k = smooth(0.15, 0.45, u);
-      arm.limb('rLeg', at(rTh, 0.05, -0.6 + 0.95 * k, 0.15 + 0.75 * k), w, false);
+      const k = smooth(0.15, 0.45, u);   // quick snap kick forward and up to hip height
+      arm.limb('rLeg', at(rTh, 0.05, -0.65 + 0.5 * k, 0.1 + 0.8 * k), w, false);
       if (lUA) arm.limb('lArm', at(lUA, -0.6, 0.05, -0.1), w * 0.7);
       arm.limb('rArm', at(arm.ua, 0.55, -0.05, -0.15), w * 0.7);
     }
@@ -766,7 +790,7 @@ export function createCombat(ctx) {
     // holster: the pistol only shows while aiming, within ~6 s of firing/striking, or near an active fight (40 m)
     sinceAction += dt;
     const nearFight = [...encounters.values()].some(e => !e.cleared && e.npcs.some(n => n.mode !== 'gone' && n.mode !== 'down' && Math.hypot(n.root.position.x - p.x, n.root.position.z - p.z) < 40));
-    const drawn = armed && !!pArm && (!!input.aim || sinceAction < state.assist.holsterAfter || nearFight);
+    const drawn = armed && !!pArm && (!!input.aim || fHeld || sinceAction < state.assist.holsterAfter || nearFight);
     if (drawn && !pGun.visible) drawT = 0;            // quick draw flourish
     pGun.visible = drawn; state.holstered = !drawn;
     cooldown -= dt; playerInvuln -= dt;
@@ -774,17 +798,28 @@ export function createCombat(ctx) {
     state.damage = Math.max(0, state.damage - dt * (playerInvuln > -0.6 ? 0.15 : 0.55));
     state.shake = Math.max(0, state.shake - dt * 3.5);
     hurt.style.opacity = (state.enabled ? Math.min(1, state.damage * 1.15) : 0).toFixed(3);
-    input = { ...input, fire: !!input.fire || fHeld };
     const wantsAim = armed && !!input.aim;
-    if (!armed) { tapT = 0; qT = 0; } else { tapT -= dt; qT -= dt; }
+    // F quick-shoot: no right click; she turns to the nearest target in front (rivals first) and fires
+    const quick = armed && !wantsAim && (fHeld || fTap > 0);
+    if (quick) {
+      let best = null, bs = Infinity; const fx = Math.cos(p.heading), fz = -Math.sin(p.heading);
+      const cands = state.npcs.filter(n => n.mode !== 'down' && n.mode !== 'gone').map(n => ({ x: n.root.position.x, z: n.root.position.z, w: 0.5 }));
+      const ex = ctx.extraAimTargets?.(); if (ex) for (const t of ex) cands.push({ x: t.x, z: t.z, w: 1 });
+      for (const c of cands) { const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); if (d > 32 || d < 0.3) continue; const cos = (dx * fx + dz * fz) / d; if (cos < Math.cos(80 * PI / 180)) continue; const sc = d * c.w * (1.8 - cos); if (sc < bs) { bs = sc; best = c; } }
+      if (best) p.heading = lerpAngle(p.heading, Math.atan2(-(best.z - p.z), best.x - p.x), 1 - Math.exp(-22 * dt));
+      sinceAction = 0;
+    }
+    input = { ...input, fire: !!input.fire || (wantsAim && fHeld) || quick };
+    if (!armed) { tapT = 0; qT = 0; fTap = 0; } else { tapT -= dt; qT -= dt; fTap -= dt; }
     // aiming (right mouse) → gun; clicking / Q without aiming → melee strike combo
-    const wantsFire = armed && wantsAim && (!!input.fire || tapT > 0);
-    const meleeReq = armed && !wantsAim && (tapT > 0 || qT > 0 || (!!input.fire && !melee.active && melee.window > 0.45));
-    if (meleeReq) { tapT = 0; qT = 0; }
-    if (armed) updateMelee(dt, p, meleeReq); else melee.active = false;
+    const wantsFire = armed && (wantsAim || quick) && (!!input.fire || tapT > 0);
+    const meleeReq = armed && !wantsAim && !quick && (tapT > 0 || qT > 0 || (!!input.fire && !melee.active && melee.window > 0.45));
+    const which = qT > 0 ? moveReq : -1;
+    if (meleeReq) { tapT = 0; qT = 0; moveReq = -1; }
+    if (armed) updateMelee(dt, p, meleeReq, which); else melee.active = false;
     aimHold = 0;
     const target = wantsAim || (armed && aimHold > 0) ? 1 : 0;
-    state.aiming = wantsAim;
+    state.aiming = wantsAim; state.quickFire = quick;
     state.aimWeight += (target - state.aimWeight) * (1 - Math.exp(-(target ? 16 : 8) * dt));
     state.aimCam.weight += ((wantsAim ? 1 : 0) - state.aimCam.weight) * (1 - Math.exp(-10 * dt));
     spread = Math.max(0, spread - dt * 3) + Math.min(0.5, Math.hypot(input.mouseDX || 0, input.mouseDY || 0) * 0.002);
