@@ -26,7 +26,7 @@ export const PLACES = {
   lantern:      { x: 172, z: CZ, r: 9 },                           // Lantern Point, east end of the Corniche
   hotelFront:   { x: 82.5, z: -30, r: 8 },                         // Hotel 04 entrance (fallback finale trigger)
   marina:       { x: -80, z: CZ, r: 16 },                          // the marina, beside the pier (pierX -81)
-  heliHover:    { x: 172, y: 16, z: -64 },                         // gold helicopter hovers over the water off Lantern Point
+  heliHover:    { x: 178, y: 10.5, z: -44.4 },   // hovers low over the open road just ahead of her: in view, no palms in the way                         // gold helicopter hovers over the water off Lantern Point
   roofPad:      { x: 82.5, z: 2.5, r: 10 },                        // Hotel 04 roof (landing is detected by heli.js)
 };
 

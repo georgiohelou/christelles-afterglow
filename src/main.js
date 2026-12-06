@@ -324,6 +324,22 @@ const makeLife = () => params.has('nolife') ? null : createLife({
 const gaelle = createGaelle({ THREE, scene });
 let passenger = null;
 gaelle.ready.then(() => { window.__boostEnv?.(gaelle.root); if (!passenger && mode !== 'finale') { gaelle.standAt(27.5, -26.5, Math.PI / 2); gaelle.wave(true); } }).catch(e => console.warn('[gaelle]', e));
+// feet on the real ground: raised walkable surfaces (promenade bands, pier, terraces, kerbs) are a few cm above 0
+let raisedGround = null, gyT = 0, gyVal = 0, gyTarget = 0;
+const gyRay = new THREE.Raycaster(); gyRay.firstHitOnly = true;
+function groundYAt(x, z, dt) {
+  if (!raisedGround) {
+    raisedGround = []; const bb = new THREE.Box3();
+    scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.visible || o === rig.root) return; if (o.material && [].concat(o.material).some(m => m.transparent)) return; bb.setFromObject(o); if (bb.max.y > 0.04 && bb.max.y < 0.42 && bb.min.y > -0.6 && bb.max.y - bb.min.y < 0.6) raisedGround.push(o); });
+  }
+  if ((gyT -= dt) <= 0) {
+    gyT = 0.08; gyRay.set(new THREE.Vector3(x, 0.8, z), new THREE.Vector3(0, -1, 0)); gyRay.far = 1.2;
+    const h = gyRay.intersectObjects(raisedGround, false)[0];
+    gyTarget = h ? THREE.MathUtils.clamp(h.point.y, 0, 0.4) : 0;
+  }
+  gyVal += (gyTarget - gyVal) * (1 - Math.exp(-14 * dt));
+  return gyVal;
+}
 const isBike = c => !!c && (c.kind === 'scooter' || /scooter|moto|bike/i.test(c.model || ''));
 // Gaelle, once she's with Christelle: rides along in cars, never on a motorcycle. Otherwise she follows on foot
 // beside her, and if Christelle got far ahead (on a bike), she catches up out of sight and walks in next to her.
@@ -942,7 +958,7 @@ function update(dt) {
       if (!keys.Space) update.jumpHeld = false;
       if (player.jv || player.jy > 0) { player.jv -= 13 * dt; player.jy = Math.max(0, (player.jy || 0) + player.jv * dt); if (player.jy === 0) player.jv = 0; }
       if (rig.setSeated) rig.setSeated(false);
-      rig.root.position.set(player.x, player.jy || 0, player.z);
+      rig.root.position.set(player.x, (player.jy || 0) + groundYAt(player.x, player.z, dt), player.z);
       rig.root.rotation.set(0, player.heading + Math.PI / 2, 0);   // full reset: strike poses tilt the root (kick lean)
       animateAvatar(rig, dt, player.speed * (target ? 1 : 0), 'auto');
       const near = nearestCar();
@@ -950,7 +966,7 @@ function update(dt) {
       if (near) $('interaction-label').textContent = 'GET IN · ' + near.name;
       const bp = !near && boats.promptFor(player);
       if (bp) { $('interaction').classList.add('show'); $('interaction-label').textContent = bp.label; }
-      if (!near && !bp && heli.inRange && heli.inRange()) { $('interaction').classList.add('show'); $('interaction-label').textContent = 'G · GRAPPLE'; }
+      if (heli.inRange && heli.inRange()) $('interaction').classList.remove('show');   // heli.js shows its own G · GRAPPLE prompt
     }
     if (activeCar) $('interaction').classList.remove('show');
     $('car-info').classList.toggle('active', !!activeCar);
@@ -1134,7 +1150,7 @@ updateMissionUI();
 animate();
 
 // ---------------- test/debug surface (read-only state; helpers only with ?test) ----------------
-window.__renderer = renderer; window.__scene = scene;
+window.__renderer = renderer; window.__scene = scene; if (TEST) window.__THREE = THREE;
 window.__ag = {
   state: () => ({ mode, missionStage, x: player.x, z: player.z, y: player.y, heading: activeCar ? activeCar.state.heading : player.heading,
     car: activeCar ? activeCar.name : null, speed: activeCar ? Math.hypot(activeCar.state.vx, activeCar.state.vz) : player.speed,
@@ -1147,6 +1163,8 @@ if (TEST) Object.assign(window.__ag, {
   camera: () => ({ p: camera.position.toArray(), fov: camera.fov }),
   life: () => life,
   jumpY: () => player.jy,
+  rigY: () => +rig.root.position.y.toFixed(3),
+  cam: (px, py, pz, lx, ly, lz) => { cameraOverride = px == null ? null : () => { camera.position.set(px, py, pz); camera.lookAt(lx, ly, lz); }; },
   rigRot: () => rig.root.rotation.toArray().slice(0, 3).map(v => +v.toFixed(3)),
   rival: () => { const r = engine?.state?.rival; return r ? { x: r.state.x, z: r.state.z, heading: r.state.heading, v: Math.hypot(r.state.vx || 0, r.state.vz || 0) } : null; },
   gaelle: () => ({ mode: gaelle.state, visible: gaelle.root.visible, passenger, x: +gaelle.position.x.toFixed(1), z: +gaelle.position.z.toFixed(1) }),
