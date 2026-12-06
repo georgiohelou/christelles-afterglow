@@ -92,7 +92,7 @@ export function buildRooftop(scene, hotel) {
       balloons.forEach(b => { b.m.position.y = b.y + Math.sin(t * 1.4 + b.ph) * 0.08; b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.08; });
       if (Math.abs(phase.sign - state.signT) > 0.002) { state.signT = phase.sign; sign.draw(phase.sign); }
       const flicker = phase.sign >= 1 ? (Math.sin(t * 40) > 0.97 ? 0.75 : 1) : 1;
-      sign.mesh.material.color.setScalar(1.45 * flicker);
+      sign.mesh.material.color.setScalar(1.15 * flicker);
       signGlow.intensity = phase.sign * 40 * flicker;
     },
   };
@@ -114,9 +114,9 @@ function makeNeonSign() {
     g.beginPath(); g.rect(0, 0, 60 + (W - 120) * Math.min(1, p * 1.15), Hh); g.clip();
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = 'italic 500 128px "Playfair Display", Georgia, serif';
-    neonText(g, 'Happy Birthday,', W / 2, 205, '#ffd9f0', '#ff4fbf');
+    neonText(g, 'Happy Birthday,', W / 2, 205, '#ffb3e4', '#ff2fa8');
     g.font = 'italic 600 205px "Playfair Display", Georgia, serif';
-    neonText(g, 'Christelle', W / 2, 410, '#fff1cf', '#ffb347');
+    neonText(g, 'Christelle', W / 2, 410, '#ffe0a0', '#ff9a1f');
     g.restore();
     if (p > 0.85) {
       const a = Math.min(1, (p - 0.85) / 0.15);
