@@ -92,7 +92,7 @@ export function makeCarModel(kind, color, opts = {}) {
   const diff = new THREE.Mesh(new THREE.BoxGeometry(S.W * 0.8, 0.14, 0.1), trimMat); diff.position.set(0, 0.38, rear + 0.04); g.add(diff);
   const grille = new THREE.Mesh(new THREE.BoxGeometry(S.W * 0.55, 0.14, 0.06), trimMat); grille.position.set(0, 0.42, front); g.add(grille);
   const sill = new THREE.Mesh(new THREE.BoxGeometry(S.W + 0.02, 0.08, S.L * 0.55), trimMat); sill.position.set(0, 0.34, 0); g.add(sill);
-  for (const s of [-1, 1]) { const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.13), paint); mirror.position.set(s * (S.W / 2 + 0.06), S.belt + 0.1, 0.75); g.add(mirror); }
+  for (const s of [-1, 1]) { const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.11), trimMat); mirror.position.set(s * (S.W / 2 + 0.06), S.belt + 0.1, 0.75); g.add(mirror); }
   // wheels
   const wheels = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {

@@ -21,7 +21,7 @@ export const LAYOUT = {
   waterZ: -53,
   pierX: -81,
   bounds: { minX: -186, maxX: 186, minZ: -53, maxZ: 196 },
-  sunDir: new THREE.Vector3(-0.55, 0.16, -0.82).normalize(),
+  sunDir: new THREE.Vector3(-0.78, 0.14, -0.6).normalize(),
 };
 
 const SKY_VERT = `varying vec3 vDir; void main(){ vDir = normalize((modelMatrix*vec4(position,1.0)).xyz - cameraPosition); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); }`;
