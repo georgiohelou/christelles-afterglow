@@ -943,7 +943,7 @@ function update(dt) {
       if (player.jv || player.jy > 0) { player.jv -= 13 * dt; player.jy = Math.max(0, (player.jy || 0) + player.jv * dt); if (player.jy === 0) player.jv = 0; }
       if (rig.setSeated) rig.setSeated(false);
       rig.root.position.set(player.x, player.jy || 0, player.z);
-      rig.root.rotation.y = player.heading + Math.PI / 2;
+      rig.root.rotation.set(0, player.heading + Math.PI / 2, 0);   // full reset: strike poses tilt the root (kick lean)
       animateAvatar(rig, dt, player.speed * (target ? 1 : 0), 'auto');
       const near = nearestCar();
       $('interaction').classList.toggle('show', !!near);
@@ -1146,6 +1146,8 @@ if (TEST) Object.assign(window.__ag, {
   finale() { missionStage = 2; reachMarker(); },
   camera: () => ({ p: camera.position.toArray(), fov: camera.fov }),
   life: () => life,
+  jumpY: () => player.jy,
+  rigRot: () => rig.root.rotation.toArray().slice(0, 3).map(v => +v.toFixed(3)),
   rival: () => { const r = engine?.state?.rival; return r ? { x: r.state.x, z: r.state.z, heading: r.state.heading, v: Math.hypot(r.state.vx || 0, r.state.vz || 0) } : null; },
   gaelle: () => ({ mode: gaelle.state, visible: gaelle.root.visible, passenger, x: +gaelle.position.x.toFixed(1), z: +gaelle.position.z.toFixed(1) }),
   setHero(px, py, pz, lx, ly, lz) { HERO.pos.set(px, py, pz); HERO.look.set(lx, ly, lz); introT = 99; },
